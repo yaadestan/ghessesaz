@@ -8,6 +8,7 @@ export const COMPLAINTS = {
   low: 'صدایش بم است',
   noise: 'خش یا نویز دارد',
   cut: 'اول یا آخرش بریده',
+  question: 'سؤالی نگفت',
   acting: 'حسش درست نیست',
 } as const
 
@@ -23,6 +24,7 @@ const REMEDIES: Partial<Record<Complaint, (take: Take, refused: Take) => boolean
   slow: (take, refused) => take.pace < refused.pace - PACE,
   fast: (take, refused) => take.pace > refused.pace + PACE,
   high: (take, refused) => pitchAbove(refused, take) >= PITCH,
+  question: (take, refused) => (take.unasked ?? 0) < (refused.unasked ?? 1),
   low: (take, refused) => pitchAbove(take, refused) >= PITCH,
 }
 

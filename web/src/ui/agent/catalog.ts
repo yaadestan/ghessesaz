@@ -241,7 +241,7 @@ export const TOOLS: readonly Tool[] = [
       line_id: LINE,
       action: one(['list', 'choose', 'remove', 'complain', 'unpin', 'wish'], 'Default list.'),
       seed: integer('choose/remove: the take.', 0, 1_000_000),
-      complaint: one(Object.keys(COMPLAINTS), 'slow, fast, high, low (pitch), noise, cut (start or end cut off), acting.'),
+      complaint: one(Object.keys(COMPLAINTS), 'slow, fast, high, low (pitch), noise, cut (start or end cut off), question (a question that sounds like a statement), acting.'),
       wish: text('How the line should be acted, in English.', { maxLength: 200 }),
     }, ['line_id']),
   },

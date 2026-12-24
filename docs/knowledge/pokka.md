@@ -25,6 +25,10 @@ Measured with speaker prints (WeSpeaker ResNet34; 1 is the same sound, two chara
 - A lower temperature, a longer or a louder clip did not help.
 - A sentence of the same voice before each line made lines more alike still (0.75), but it has to be cut off again. Not done yet.
 
+## Questions
+
+- A question without a question word is said as a plain sentence in about half of the takes. More marks («؟؟», «؟!») or «آیا» did not help. TinyASR hears the difference and writes «.» in place of «؟» (`questions.ts`), so takes are made until one asks.
+
 ## Hiss
 
 - Now and then it adds seconds of steady hiss: 4 of 6 takes of one line. A recogniser does not notice, because the words are right. `hisses` looks for a long, steady level.

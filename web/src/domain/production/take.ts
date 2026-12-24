@@ -2,6 +2,7 @@ import { hisses, measureVoice, type VoiceTraits } from '../audio/acoustics'
 import { seconds, type Samples } from '../audio/signal'
 import { SAME_VOICE } from '../casting/likeness'
 import { letters, similarity } from '../text/persian'
+import { unasked } from '../text/questions'
 
 /** In place of a voice, for a line that the user said and recorded. */
 export const OWN_VOICE = 'own'
@@ -15,6 +16,8 @@ export interface Take {
   heard: string
   accuracy: number
   hiss: boolean
+  /** Questions of the text that sound like plain sentences. */
+  unasked?: number
   /** Its length against what the text needs: 1 is natural. */
   pace: number
   traits: VoiceTraits
@@ -35,6 +38,7 @@ export function assess(text: string, audio: Samples, heard: string, seed: number
     audio,
     heard,
     accuracy: similarity(text, heard),
+    unasked: unasked(text, heard),
     hiss: hisses(audio),
     pace: seconds(audio) / expected,
     traits: measureVoice(audio),
@@ -51,6 +55,7 @@ export function flaws(take: Take): number {
     (isSound(take) ? 0 : 50) +
     (take.hiss ? 50 : 0) +
     (1 - take.accuracy) * 60 +
+    (take.unasked ?? 0) * 6 +
     Math.abs(Math.log2(take.pace)) * 1.5 +
     pitchDrift * 0.5 +
     toneDrift * 0.4 +

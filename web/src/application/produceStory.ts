@@ -63,7 +63,7 @@ export class StoryProduction {
     }
   }
 
-  /** Fills `made`. The next take is performed while the last one is being listened to, unless enough of them may be sound. It goes on until one is surely the voice of the clip. */
+  /** Fills `made`. The next take is performed while the last one is being listened to, unless enough of them may be sound. It goes on until one is surely the voice of the clip and asks what is a question. */
   private async newTakes(project: Project, segment: Segment, voiceId: string, { wanted, spare }: Effort, signal: AbortSignal, made: Take[]): Promise<void> {
     const text = this.performer.wordsOf(segment)
     const firstSeed = Math.max(0, ...(project.takes[segment.id] ?? []).map((take) => take.seed)) + 1
@@ -71,7 +71,7 @@ export class StoryProduction {
     const clip = project.samples.find(({ id }) => id === voiceId)
     const from = clip && spokenFrom(project, clip)
     const pitch = from && pitchOf(from)
-    const fits = (take: Take) => isSound(take) && (take.likeness ?? 1) >= SAME_VOICE && (pitch === undefined || take.traits.pitch === undefined || Math.abs(take.traits.pitch - pitch) <= SAME_PERSON)
+    const fits = (take: Take) => isSound(take) && !take.unasked && (take.likeness ?? 1) >= SAME_VOICE && (pitch === undefined || take.traits.pitch === undefined || Math.abs(take.traits.pitch - pitch) <= SAME_PERSON)
     const enough = () => made.filter(isSound).length >= wanted && made.some(fits)
     const listen = async (audio: Samples, seed: number): Promise<Take> => {
       const take = await this.assess(text, audio, await this.recognizer.transcribe(audio), seed, voiceId)

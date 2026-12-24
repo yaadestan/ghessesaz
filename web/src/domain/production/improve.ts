@@ -16,6 +16,7 @@ const STRONG: readonly Mood[] = ['sad', 'afraid', 'excited']
 /** Best reason first. */
 export const REASONS = {
   misread: 'غلط خوانده',
+  question: 'سؤال را خبری گفته',
   pitch: 'صدایش از نقش دور است',
   redone: 'چند بار از نو ساخته شده',
   feeling: 'لحن پرحس',
@@ -37,6 +38,7 @@ export function reasonFor({ mood, chosen, takes, clipPitch }: Heard): Reason | u
   // A take that the user paid for, or recorded, is what they want.
   if (chosen.by || !takes.includes(chosen)) return undefined
   if (!isSound(chosen)) return 'misread'
+  if (chosen.unasked) return 'question'
   if ((chosen.likeness ?? 1) < SAME_VOICE) return 'pitch'
   const { pitch } = chosen.traits
   if (pitch !== undefined && clipPitch !== undefined && Math.abs(pitch - clipPitch) > SAME_PERSON) return 'pitch'
