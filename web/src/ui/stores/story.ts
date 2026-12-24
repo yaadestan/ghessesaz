@@ -7,11 +7,12 @@ import { clipsNeeded, uncast } from '@/domain/casting/casting'
 import { stockCast, type StockVoice } from '@/domain/casting/stockVoices'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
 import { segmentsOf } from '@/domain/production/segment'
+import type { Edit, Music } from '@/domain/production/timeline'
 import type { Take } from '@/domain/production/take'
 import type { Mood } from '@/domain/story/mood'
 import { parseScript } from '@/domain/story/scriptParser'
 import { charactersOf, isSpeech, moodsOf, NARRATOR, renameCharacter, type Entry } from '@/domain/story/story'
-import { misreadWords, replaceMisread } from '@/domain/text/lexicon'
+import { misreadWords, respell } from '@/domain/text/lexicon'
 import { decode } from '@/infrastructure/audio/codec'
 import { repository } from '../services'
 
@@ -97,7 +98,7 @@ export const useStory = defineStore('story', () => {
   }
 
   const fixMisread = () => {
-    project.value.entries = project.value.entries.map((entry) => (isSpeech(entry) ? { ...entry, text: replaceMisread(entry.text) } : entry))
+    project.value.entries = project.value.entries.map((entry) => (isSpeech(entry) ? { ...entry, text: respell(entry.text) } : entry))
     return save()
   }
 
@@ -149,6 +150,32 @@ export const useStory = defineStore('story', () => {
     await save()
   }
 
+  const setMood = (lineIds: readonly string[], mood: Mood) => {
+    project.value.entries = project.value.entries.map((entry) => (isSpeech(entry) && lineIds.includes(entry.id) ? { ...entry, mood } : entry))
+    return save()
+  }
+
+  /** From now on the voice gets `use` wherever the text has `word`. */
+  const pronounce = (word: string, use: string) => {
+    project.value.pronunciations = [...project.value.pronunciations.filter((known) => known.word !== word), { word, use }]
+    return save()
+  }
+
+  const wish = (segmentId: string, text: string) => {
+    project.value.wishes[segmentId] = text
+    return save()
+  }
+
+  const edit = (id: string, change: Edit) => {
+    project.value.edits = { ...project.value.edits, [id]: { ...project.value.edits[id], ...change } }
+    return save()
+  }
+
+  const setMusic = (music: Music | undefined) => {
+    project.value.music = music
+    return save()
+  }
+
   const performBy = (performer: PerformerName) => {
     project.value.performer = performer
     return save()
@@ -159,6 +186,6 @@ export const useStory = defineStore('story', () => {
   return {
     project, shelf, characters, segments, guesses, misread, silentCharacters, chosen,
     save, open, openLatest, start, remove, analyse, editEntry, removeEntry, rename, fixMisread,
-    addSample, giveStockVoice, castWithStockVoices, removeSample, setCueSound, setTakes, pin, reject, performBy, moodsNeeded,
+    addSample, giveStockVoice, castWithStockVoices, removeSample, setCueSound, setTakes, pin, reject, setMood, pronounce, wish, edit, setMusic, performBy, moodsNeeded,
   }
 })

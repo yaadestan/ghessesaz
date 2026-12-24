@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { ProjectRepository } from '@/application/ports'
-import type { Project, ProjectSummary } from '@/application/project'
+import { newProject, type Project, type ProjectSummary } from '@/application/project'
 import type { Take } from '@/domain/production/take'
 import { fromInt16, toInt16 } from '../audio/codec'
 
@@ -35,7 +35,7 @@ export class IndexedDbRepository implements ProjectRepository {
     const project = await db.get('projects', id)
     if (!project) return undefined
     const takes = await db.getAllFromIndex('takes', 'project', id)
-    return { ...project, takes: Object.fromEntries(takes.map((t) => [t.segmentId, t.takes.map((take) => ({ ...take, audio: fromInt16(take.audio) }))])) }
+    return { ...newProject(id), ...project, takes: Object.fromEntries(takes.map((t) => [t.segmentId, t.takes.map((take) => ({ ...take, audio: fromInt16(take.audio) }))])) }
   }
 
   async save(project: Project): Promise<void> {

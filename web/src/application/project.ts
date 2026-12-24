@@ -1,11 +1,12 @@
 import type { Samples } from '@/domain/audio/signal'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
 import { chooseTakes } from '@/domain/production/selection'
-import { mix } from '@/domain/production/mix'
-import { beatsOf, segmentsOf, type Segment } from '@/domain/production/segment'
+import { mix, timeline, type Clip, type Edit, type Music } from '@/domain/production/timeline'
+import { beatsOf, segmentsOf, spokenText, type Segment } from '@/domain/production/segment'
 import type { Take } from '@/domain/production/take'
 import { sampleFor } from '@/domain/casting/casting'
 import type { Entry } from '@/domain/story/story'
+import { respell, type Replacement } from '@/domain/text/lexicon'
 
 /** A voice kept in the ElevenLabs account, so that new moods get the same voice. */
 export interface StudioVoice {
@@ -33,6 +34,12 @@ export interface Project extends ProjectSummary {
   takes: Record<string, Take[]>
   /** The seed the user chose for a segment. */
   pins: Record<string, number>
+  /** Spellings that the voice reads right, for words it misread; the text on the page stays as it is. */
+  pronunciations: Replacement[]
+  /** What the user asked the ElevenLabs actor for, by segment. */
+  wishes: Record<string, string>
+  edits: Record<string, Edit>
+  music?: Music
 }
 
 export const newProject = (id: string): Project => ({
@@ -47,6 +54,9 @@ export const newProject = (id: string): Project => ({
   cueSounds: {},
   takes: {},
   pins: {},
+  pronunciations: [],
+  wishes: {},
+  edits: {},
 })
 
 const VOICE: Record<PerformerName, (project: Project, segment: Segment) => string | undefined> = {
@@ -78,7 +88,12 @@ export function chosenTakes(project: Project): Map<string, Take> {
   return chosen
 }
 
-export function mixProject(project: Project): Samples {
+/** The words the performer gets for a segment. */
+export const wordsOf = (project: Project, { text, mood }: Segment) => spokenText(respell(text, project.pronunciations), mood)
+
+export function clipsOf(project: Project): Clip[] {
   const chosen = chosenTakes(project)
-  return mix(beatsOf(project.entries), (id) => chosen.get(id)?.audio ?? project.cueSounds[id])
+  return timeline(beatsOf(project.entries), (id) => chosen.get(id)?.audio ?? project.cueSounds[id], project.edits)
 }
+
+export const mixProject = (project: Project): Samples => mix(clipsOf(project), project.music)

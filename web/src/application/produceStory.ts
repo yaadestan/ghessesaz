@@ -1,9 +1,9 @@
 import { trim } from '@/domain/audio/signal'
-import { segmentsOf, spokenText, type Segment } from '@/domain/production/segment'
+import { segmentsOf, type Segment } from '@/domain/production/segment'
 import { assess, flaws, isSound, type Take } from '@/domain/production/take'
 import type { Performer } from './performers'
 import type { Recognizer } from './ports'
-import { validTakes, voiceOf, voicesOf, type Project } from './project'
+import { validTakes, voiceOf, voicesOf, wordsOf, type Project } from './project'
 
 /** How many sound takes are wanted of a segment, and how many failed ones are accepted before giving up on it. */
 export interface Effort {
@@ -49,7 +49,7 @@ export class StoryProduction {
   }
 
   private async newTakes(project: Project, segment: Segment, voiceId: string, { wanted, spare }: Effort, signal: AbortSignal): Promise<Take[]> {
-    const text = spokenText(segment.text, segment.mood)
+    const text = wordsOf(project, segment)
     const firstSeed = Math.max(0, ...(project.takes[segment.id] ?? []).map((take) => take.seed)) + 1
     const made: Take[] = []
     for (let i = 0; i < wanted + spare && made.filter(isSound).length < wanted && !signal.aborted; i++) {

@@ -57,11 +57,12 @@ export function briefFor(character: string, mood: Mood): VoiceBrief {
   return { description: describeVoice(character), ...line }
 }
 
-/** A line of the story with the delivery that its mood's clip has. */
-export function directed(text: string, mood: Mood): Direction {
+/** A line of the story with the delivery that its mood's clip has, and what the user wants besides. */
+export function directed(text: string, mood: Mood, wish = ''): Direction {
   const { script, stability } = SCRIPTS[mood]
   const tags = /^(?:\[[^\]]*\]\s*)*/.exec(script)![0]
-  return { script: mood === 'neutral' ? text : tags + text, stability }
+  const asked = wish.replace(/[[\]]/g, '').trim()
+  return { script: `${mood === 'neutral' ? '' : tags}${asked && `[${asked}] `}${text}`, stability }
 }
 
 /** The script as a person should read it aloud: without the tags. */

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { RefreshCw } from '@lucide/vue'
-import { computed } from 'vue'
-import { actingCost } from '@/application/castVoices'
+import { Wrench } from '@lucide/vue'
+import { computed, ref } from 'vue'
 import { validTakes } from '@/application/project'
 import { hertz } from '@/domain/audio/acoustics'
 import type { Segment } from '@/domain/production/segment'
@@ -11,9 +10,11 @@ import { fa } from '../digits'
 import { useProduction } from '../stores/production'
 import { useStory } from '../stores/story'
 import { MOOD_ICONS } from '../moodIcons'
+import FixPanel from './FixPanel.vue'
 import PlayButton from './PlayButton.vue'
 
 const props = defineProps<{ segment: Segment; ink?: string }>()
+const fixing = ref(false)
 const story = useStory()
 const production = useProduction()
 
@@ -43,8 +44,9 @@ function choose(event: Event) {
         <option value="">بهترین برداشت (خودکار)</option>
         <option v-for="{ seed } in takes" :key="seed" :value="seed">{{ describe(seed) }}</option>
       </select>
-      <button type="button" :disabled="production.running" @click="production.again(segment)"><RefreshCw :size="18" aria-hidden="true" />دوباره بساز{{ production.paid ? ` (${fa(actingCost([segment]))} کاراکتر)` : '' }}</button>
+      <button type="button" :aria-expanded="fixing" @click="fixing = !fixing"><Wrench :size="18" aria-hidden="true" />ایراد دارد</button>
     </div>
+    <FixPanel v-if="fixing && takes.length" :segment="segment" />
   </li>
 </template>
 

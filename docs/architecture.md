@@ -21,7 +21,7 @@ flowchart LR
 | `story` | entries (speech, pause, cue), the script and prose parser, who speaks and in what mood, the prompt for chat assistants |
 | `casting` | reference clips, which clip serves which mood, voice briefs, ready voices |
 | `audio` | signals and measurements: pitch, tone colour, hiss, noise floor |
-| `production` | segments, takes and their flaws, choosing takes, mixing |
+| `production` | segments, takes and their flaws, choosing takes, complaints, the timeline and mixing |
 
 ## One story, step by step
 
@@ -30,7 +30,9 @@ flowchart LR
 3. `sampleFor` finds the reference clip: the mood's own, or the closest one.
 4. `StoryProduction` has a `Performer` (`ClipPerformer` for Pokka, `StudioPerformer` for ElevenLabs) make takes, has TinyASR transcribe each and measures them (`assess`). Unsound ones are tried again.
 5. `chooseTakes` picks one take per segment, together, so that a character keeps one pitch.
-6. `mix` levels them and places pauses and cues.
+6. `timeline` levels them and puts them in place, with the user's `Edit`s of gaps and loudness; `mix` renders it, with music if there is any. The studio, the MP3 and the ffmpeg export all come from this one timeline.
+
+A complaint about a take (`revision.ts`) picks another take without that fault, or has new ones made. A misread word gets another spelling for the voice only (`pronunciations`).
 
 A segment's id contains its speaker, mood and text, and a take remembers its clip. Editing a line therefore invalidates only that line's takes.
 

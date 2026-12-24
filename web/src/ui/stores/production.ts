@@ -2,7 +2,10 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { actingCost } from '@/application/castVoices'
 import { EFFORTS, StoryProduction } from '@/application/produceStory'
+import { validTakes } from '@/application/project'
+import { remedy, type Complaint } from '@/domain/production/revision'
 import type { Segment } from '@/domain/production/segment'
+import type { Mood } from '@/domain/story/mood'
 import { clipPerformer, recognizer, studioPerformer, voiceStudio } from '../services'
 import { useCasting } from './casting'
 import { useSettings } from './settings'
@@ -78,14 +81,37 @@ export const useProduction = defineStore('production', () => {
     }
   }
 
+  async function again(segment: Segment) {
+    if (running.value) return
+    await story.reject(segment.id)
+    await make(() => [segment])
+  }
+
   return {
     loading, working, error, done, total, running, remaining, share, minutesLeft, paid, missing, costOfRest,
     makeAll: () => make(() => remaining.value),
-    /** The user did not like the take of a segment: it goes, and new ones are made. */
-    again: async (segment: Segment) => {
-      if (running.value) return
-      await story.reject(segment.id)
-      await make(() => [segment])
+    /** The take in use goes, and new ones are made. */
+    again,
+    /** The user says what is wrong: another take without that fault is used, and if there is none, new ones are made. */
+    async complain(segment: Segment, complaint: Complaint) {
+      const refused = story.chosen.get(segment.id)
+      if (!refused || running.value) return
+      const better = () => remedy(complaint, refused, validTakes(story.project, segment))
+      let found = better()
+      if (found) await story.reject(segment.id)
+      else {
+        await again(segment)
+        found = better()
+      }
+      if (found) await story.pin(segment.id, found.seed)
+    },
+    async respell(segment: Segment, word: string, use: string) {
+      await story.pronounce(word, use)
+      await again(segment)
+    },
+    async changeMood(segment: Segment, mood: Mood) {
+      await story.setMood(segment.lineIds, mood)
+      await make(() => remaining.value.filter(({ lineIds }) => lineIds.some((id) => segment.lineIds.includes(id))))
     },
     /** The credit left in the ElevenLabs account; nothing when the key may not read it. */
     creditLeft: () => voiceStudio(settings.elevenLabsKey).usage().then(({ used, limit }) => limit - used, () => undefined),

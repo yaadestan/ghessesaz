@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { Download, Hammer, Square } from '@lucide/vue'
+import { storeToRefs } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
-import { mixProject } from '@/application/project'
+import { clipsOf } from '@/application/project'
+import { mix, type Clip } from '@/domain/production/timeline'
 import { seconds, type Samples } from '@/domain/audio/signal'
 import { mp3, wav } from '@/infrastructure/audio/codec'
 import { fa } from '../digits'
+import { download } from '../download'
+import StudioPanel from '../components/StudioPanel.vue'
 import { confirmed } from '../ask'
 import { inkOf } from '../colours'
 import PlayButton from '../components/PlayButton.vue'
@@ -20,9 +24,18 @@ const story = useStory()
 const production = useProduction()
 const settings = useSettings()
 
+const clips = shallowRef<Clip[]>([])
 const mixed = shallowRef<Samples>()
 const complete = computed(() => story.segments.length > 0 && !production.remaining.length)
-watch(() => [complete.value, story.chosen, production.running], () => (mixed.value = complete.value && !production.running ? mixProject(story.project) : undefined), { immediate: true })
+const { project } = storeToRefs(story)
+watch(
+  () => [complete.value && !production.running, story.chosen, project.value.edits, project.value.music, project.value.cueSounds],
+  ([ready]) => {
+    clips.value = ready ? clipsOf(story.project) : []
+    mixed.value = ready ? mix(clips.value, story.project.music) : undefined
+  },
+  { immediate: true },
+)
 
 const length = computed(() => {
   const total = Math.round(mixed.value ? seconds(mixed.value) : 0)
@@ -47,13 +60,7 @@ async function make() {
   await production.makeAll()
 }
 
-function download(blob: Blob, extension: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = `${story.project.title.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'story'}.${extension}`
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
-}
+const fileName = computed(() => story.project.title.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'story')
 </script>
 
 <template>
@@ -61,13 +68,14 @@ function download(blob: Blob, extension: string) {
     <div v-if="mixed" class="premiere">
       <PlayButton id="story" :sound="mixed" label="شنیدن کل قصه" />
       <div><h2>{{ story.project.title }}</h2><p>{{ length }} دقیقه، آمادهٔ شنیدن</p></div>
-      <button class="primary" type="button" @click="download(mp3(mixed), 'mp3')"><Download :size="20" aria-hidden="true" />دانلود MP3</button>
-      <button type="button" @click="download(wav(mixed), 'wav')">WAV</button>
+      <button class="primary" type="button" @click="download(mp3(mixed), `${fileName}.mp3`)"><Download :size="20" aria-hidden="true" />دانلود MP3</button>
+      <button type="button" @click="download(wav(mixed), `${fileName}.wav`)">WAV</button>
     </div>
     <div v-else class="heading">
       <h2>{{ production.running ? 'کدو راه افتاد…' : 'همه‌چیز آمادهٔ ساخت است' }}</h2>
       <p>از هر جمله چند برداشت ساخته می‌شود. TinyASR به همه گوش می‌دهد و برداشتی می‌ماند که درست خوانده شده و با بقیهٔ حرف‌های همان نقش هم‌پرده است.</p>
     </div>
+    <StudioPanel v-if="mixed" :clips="clips" :mixed="mixed" :file-name="fileName" />
     <div class="options">
       <fieldset :disabled="production.running">
         <legend>چه کسی اجرا کند؟</legend>

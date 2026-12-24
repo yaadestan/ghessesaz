@@ -11,4 +11,5 @@
 | One calm clip per character, extra clips only for some moods | Fear and softness came out better from a calm clip than from an acted one. |
 | Several takes, chosen together | The same clip and text give a different pitch with each seed; the listener hears it as two people. |
 | A `Performer` speaks the story: Pokka with clips, or ElevenLabs with its own voices | Listening, choosing and mixing are shared. Takes of both are kept, so the user can compare and go back. |
+| Complaints are buttons, not free text, for Pokka | It takes no instructions. Each button maps to a measured property (length, pitch) or to a new spelling or mood. Only ElevenLabs gets the user's own words. |
 | ElevenLabs is optional and called from the page | No server holds the key. |

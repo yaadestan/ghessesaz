@@ -1,9 +1,9 @@
 import type { Samples } from '@/domain/audio/signal'
 import { sampleFor } from '@/domain/casting/casting'
 import { directed } from '@/domain/casting/voiceBrief'
-import { spokenText, type Segment } from '@/domain/production/segment'
+import type { Segment } from '@/domain/production/segment'
 import type { OnProgress, SpeechModel, VoiceLatents, VoiceStudio } from './ports'
-import type { Project } from './project'
+import { wordsOf, type Project } from './project'
 
 /** Whoever speaks the segments of a story. Listening, choosing and mixing are the same for all of them. */
 export interface Performer {
@@ -26,7 +26,7 @@ export class ClipPerformer implements Performer {
     if (!sample) throw new Error(`«${segment.speaker}» صدای نمونه ندارد`)
     const voice = this.voices.get(sample.id) ?? (await this.speech.encodeVoice(sample.audio))
     this.voices.set(sample.id, voice)
-    return this.speech.speak({ text: spokenText(segment.text, segment.mood), voice, seed })
+    return this.speech.speak({ text: wordsOf(project, segment), voice, seed })
   }
 }
 
@@ -39,6 +39,6 @@ export class StudioPerformer implements Performer {
   async perform(project: Project, segment: Segment): Promise<Samples> {
     const voice = project.studioVoices[segment.speaker]
     if (!voice) throw new Error(`«${segment.speaker}» در ElevenLabs صدا ندارد`)
-    return this.studio.act(voice.id, directed(spokenText(segment.text, segment.mood), segment.mood))
+    return this.studio.act(voice.id, directed(wordsOf(project, segment), segment.mood, project.wishes[segment.id]))
   }
 }
