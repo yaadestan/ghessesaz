@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ArrowLeft } from '@lucide/vue'
+import DownloadApp from './components/DownloadApp.vue'
+import { useSettings } from './stores/settings'
 
 const emit = defineEmits<{ start: [] }>()
+const settings = useSettings()
 </script>
 
 <template>
@@ -56,6 +59,7 @@ const emit = defineEmits<{ start: [] }>()
 
     <h2>روی چه دستگاهی؟</h2>
     <p>نوشتن، ویرایش و شنیدن روی هر گوشی و کامپیوتری کار می‌کند. ساختن صدا در مرورگر، کامپیوتری با حدود یک گیگابایت حافظهٔ آزاد و یک مرورگر به‌روز می‌خواهد. Chrome و Edge از کارت گرافیک هم کمک می‌گیرند. برای کار جدی، برنامه را روی کامپیوتر نصب کن؛ موتور محلی سریع‌تر است.</p>
+    <DownloadApp v-if="settings.engineAbsent" />
 
     <h2>دستیار هوشمند بسازد</h2>
     <p>اگر برنامه روی کامپیوترت نصب است، دستیارهایی مثل Claude Code، Claude Desktop، Cursor و Codex می‌توانند همین‌جا قصه بسازند. دکمهٔ ربات بالای صفحه را بزن، اجازه بده و دستور آماده را در دستیار بگذار. کارهایش را همان لحظه می‌بینی و می‌توانی برگردانی. خرج کردن اعتبار و پاک کردن را فقط خودت تأیید می‌کنی. بازی را هیچ برنامه‌ای داوری نمی‌کند، پس خودت گوش بده.</p>

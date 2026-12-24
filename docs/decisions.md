@@ -7,7 +7,9 @@
 | All logic in TypeScript, a thin Python engine | One implementation serves both the web page and the installed program. |
 | An own WebAssembly build of Pokka | The official web bundle has no voice encoder, so it cannot use a story's own voices. |
 | TinyASR rather than Whisper for checking | On 63 of our takes its mean match was 97.8 % against 94.3 %, in 0.16 s on a CPU against about 10 s on a GPU. |
-| TinyASR is downloaded at run time | It is GPL-3.0, this repository is Apache-2.0. |
+| TinyASR is not in the repository; the program downloads it, and only the offline installer carries it, as a GPL-3.0 whole with its notices and source | It is GPL-3.0, this repository is Apache-2.0. |
+| A second Windows installer carries the models | It starts producing without a download, also where Hugging Face cannot be reached. Their licences allow it ([NOTICE.md](../engine/installer/licences/NOTICE.md)). |
+| Model files come from fixed revisions and are checked by size and SHA-256 | A cut off file, a login page or a changed upstream file must not end up as the model. |
 | One calm clip per character, extra clips only for some moods | Fear and softness came out better from a calm clip than from an acted one. |
 | Several takes, chosen together | The same clip and text give a different pitch with each seed; the listener hears it as two people. |
 | A `Performer` speaks the story: Pokka with clips, or ElevenLabs with its own voices | Listening, choosing and mixing are shared. Takes of both are kept, so the user can compare and go back. |

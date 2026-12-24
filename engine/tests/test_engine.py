@@ -1,10 +1,15 @@
+import hashlib
 import http.server
+import shutil
 import threading
+import time
+from contextlib import contextmanager
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from ghessesaz_engine import models
 from ghessesaz_engine.api import create_app
 from ghessesaz_engine.likeness import features
 from ghessesaz_engine.models import ModelStore, fetch
@@ -108,3 +113,45 @@ def test_the_loudness_of_the_bands_has_no_colour_of_its_own():
     assert bands.shape == (98, 80)
     assert abs(bands.mean(0)).max() < 1e-4
     assert features(np.zeros(10, np.float32), 24_000).shape[1] == 80
+
+
+@contextmanager
+def served(body):
+    """A server that gives `body` to every request; yields its address."""
+
+    class Plain(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Plain)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/f"
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.parametrize("body", [b"<html>log in</html>", b"wrong!!"])
+def test_a_wrong_file_is_refused(tmp_path, monkeypatch, body):
+    monkeypatch.setattr(models.time, "sleep", lambda _: None)
+    expected = (7, hashlib.sha256(b"weights").hexdigest())
+    with served(body) as url, pytest.raises(models.Broken):
+        fetch(url, tmp_path / "f", lambda _: None, expected)
+    assert not (tmp_path / "f").exists() and not (tmp_path / "f.part").exists()
+
+
+def test_a_full_disk_is_told_before_anything_is_fetched(tmp_path, monkeypatch):
+    monkeypatch.setattr(models.shutil, "disk_usage", lambda _: shutil._ntuple_diskusage(1, 1, 0))
+    store = ModelStore(tmp_path, {"model": "http://127.0.0.1:9/f"}, {"model": (7, "")})
+    store.download()
+    for _ in range(100):
+        if store.status.state != "downloading":
+            break
+        time.sleep(0.02)
+    assert store.status.state == "failed" and "دیسک" in store.status.error

@@ -16,6 +16,8 @@ export const useSettings = defineStore('settings', () => {
   const elevenLabsKey = kept('ghessesaz-elevenlabs-key')
   const falKey = kept('ghessesaz-fal-key')
   const engineFound = ref(false)
+  /** Known only after asking, so that nothing for website visitors flashes up in the program. */
+  const engineAbsent = ref(false)
   const speechPlace = ref<SpeechPlace>('browser')
   const care = ref<'quick' | 'careful'>('careful')
 
@@ -51,7 +53,8 @@ export const useSettings = defineStore('settings', () => {
     engineFound.value = await engineIsRunning()
     if (engineFound.value) speechPlace.value = 'engine'
     else care.value = 'quick'
+    engineAbsent.value = !engineFound.value
   }
 
-  return { writers, writerAddress, assistant, findModels, elevenLabsKey, falKey, soundMaker, canMakeSounds, engineFound, speechPlace, care, findEngine }
+  return { writers, writerAddress, assistant, findModels, elevenLabsKey, falKey, soundMaker, canMakeSounds, engineFound, engineAbsent, speechPlace, care, findEngine }
 })

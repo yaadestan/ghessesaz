@@ -19,7 +19,7 @@ from fastapi import FastAPI
 from . import desktop
 from .api import create_app
 from .likeness import WeSpeaker
-from .models import ROOT, SOUND_BYTES, SOUND_FILES, ModelStore
+from .models import ROOT, SOUND_FILES, ModelStore
 from .sounds import StableAudio
 from .speech import PokkaSpeaker
 
@@ -41,7 +41,7 @@ def is_running(address: str) -> bool:
 
 def build_app() -> FastAPI:
     models = ModelStore()
-    sound_models = {kind: ModelStore(files=files, size=SOUND_BYTES) for kind, files in SOUND_FILES.items()}
+    sound_models = {kind: ModelStore(files=files) for kind, files in SOUND_FILES.items()}
     maker = StableAudio(models.root / "stable-audio")
     printer = WeSpeaker(models.root / "wespeaker" / "voice.onnx")
     return create_app(models, PokkaSpeaker(models.root / "pokka"), page_folder(), sound_models, maker, printer=printer)

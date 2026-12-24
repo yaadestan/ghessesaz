@@ -13,13 +13,13 @@ import { plainText } from '@/domain/story/delivery'
 import { DiskKeeper } from '@/application/keepOnDisk'
 import { VoiceEar, VoiceSettler } from '@/application/settleVoices'
 import { StoryProduction } from '@/application/produceStory'
-import type { Assistant, AssetStore, SoundCleaner, SoundGenerator, SoundSource, SpeechModel, VoiceShelf, VoiceStudio } from '@/application/ports'
+import type { Assistant, AssetStore, OnProgress, SoundCleaner, SoundGenerator, SoundSource, SpeechModel, VoiceShelf, VoiceStudio } from '@/application/ports'
 import type { Samples } from '@/domain/audio/signal'
 import type { StockVoice } from '@/domain/casting/stockVoices'
 import { recipeAt } from '@/domain/synthesis/recipe'
 import { decode } from '@/infrastructure/audio/codec'
 import { assess, synthesize } from '@/infrastructure/audio/render'
-import { engineIsRunning } from '@/infrastructure/engine/engineApi'
+import { engineIsRunning, modelReady, statusOf } from '@/infrastructure/engine/engineApi'
 import { EngineShelf } from '@/infrastructure/engine/engineShelf'
 import { EngineSounds } from '@/infrastructure/engine/engineSounds'
 import { EngineVoicePrinter } from '@/infrastructure/engine/engineVoicePrinter'
@@ -82,6 +82,8 @@ export const clipPerformer = (place: SpeechPlace, own: () => Dictionaries): Perf
 
 export const assistantAt = (address: string, key: string, model: string): Assistant => new ChatAssistant(address, key.trim(), model)
 export { engineIsRunning }
+export const engineModelThere = async () => (await statusOf('status')).state === 'ready'
+export const engineModelReady = (onProgress: OnProgress) => modelReady('status', 'model', onProgress)
 export const engineSounds = new EngineSounds()
 export const soundGenerator = (service: 'fal' | 'elevenlabs', key: string): SoundGenerator => new { fal: FalSounds, elevenlabs: ElevenLabsSounds }[service](key.trim(), decode)
 export const soundCleaner = (key: string): SoundCleaner => new ElevenLabsSounds(key.trim(), decode)

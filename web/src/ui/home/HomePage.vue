@@ -10,14 +10,18 @@ import { openMenu } from '../menu/menu'
 import { SAMPLES, type SampleStory } from '../samples'
 import JourneyScene from '../scene/JourneyScene.vue'
 import { useKeep } from '../stores/keep'
+import DownloadApp from '../components/DownloadApp.vue'
 import { usePronunciation } from '../stores/pronunciation'
+import { useSettings } from '../stores/settings'
 import { useStory } from '../stores/story'
+import ModelSetup from './ModelSetup.vue'
 import OnThisComputer from './OnThisComputer.vue'
 
 /** Where every visit starts: a new story, one of the user's own, or a finished sample to learn from. */
 const emit = defineEmits<{ begin: [from: PromptWishes['task']]; desk: [] }>()
 const story = useStory()
 const keep = useKeep()
+const settings = useSettings()
 const pronunciation = usePronunciation()
 const problem = ref('')
 
@@ -58,10 +62,14 @@ const when = new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'long', h
   <div class="page home">
     <JourneyScene :way="0"><h1>متن قصه از تو،<br />نمایش رادیویی از ما</h1></JourneyScene>
 
+    <ModelSetup v-if="settings.engineFound" />
+
     <section class="start" aria-label="شروع قصهٔ تازه">
       <button type="button" class="idea" @click="emit('begin', 'write')"><Lightbulb :size="30" aria-hidden="true" /><span><b>یک ایده دارم</b>قدم‌به‌قدم قصه‌اش می‌کنیم</span></button>
       <button type="button" class="text" @click="emit('begin', 'adapt')"><BookOpenText :size="30" aria-hidden="true" /><span><b>داستانم نوشته شده</b>بچسبان و ببر به استودیو</span></button>
     </section>
+
+    <DownloadApp v-if="settings.engineAbsent" />
 
     <OnThisComputer v-if="keep.active" @desk="emit('desk')" />
 

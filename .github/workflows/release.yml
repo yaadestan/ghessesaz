@@ -20,6 +20,9 @@ jobs:
       - run: npm ci && npx vite build
         working-directory: web
       - uses: astral-sh/setup-uv@v7
+      - name: Inno Setup with the Persian messages of this version
+        if: matrix.name == 'windows'
+        run: choco upgrade innosetup --yes --no-progress
       - run: uv run --locked --group package python package.py
         working-directory: engine
       - name: Start it once
@@ -35,7 +38,8 @@ jobs:
       - name: Pack
         working-directory: engine/dist
         run: |
-          if [ "${{ matrix.name }}" = windows ]; then 7z a ghessesaz-windows.zip ghessesaz && test -f ghessesaz-windows-setup.exe
+          if [ "${{ matrix.name }}" = windows ]; then 7z a ghessesaz-windows.zip ghessesaz
+            test -f ghessesaz-windows-setup.exe
           else tar -czf ghessesaz-${{ matrix.name }}.tar.gz ghessesaz; fi
       - uses: actions/upload-artifact@v4
         with: { name: "ghessesaz-${{ matrix.name }}", path: "engine/dist/ghessesaz-*", if-no-files-found: error }
@@ -45,7 +49,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
-        with: { merge-multiple: true }
-      - run: gh release create "$GITHUB_REF_NAME" ghessesaz-* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        with: { merge-multiple: true, path: files }
+      - name: Add checksums
+        working-directory: files
+        run: |
+          sha256sum * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .
+      - run: gh release create "$GITHUB_REF_NAME" files/* --title "$GITHUB_REF_NAME" --notes-file engine/installer/release-notes.md
         env: { GH_TOKEN: "${{ github.token }}" }

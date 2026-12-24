@@ -1,4 +1,5 @@
 ﻿; The Windows installer; package.py runs it. Installs for one user, so it asks for no administrator password.
+; With Models (a folder) it is the offline one, which carries the models.
 #ifndef Version
   #error Run it through package.py, which gives the version
 #endif
@@ -23,7 +24,11 @@ WizardStyle=modern dynamic
 SetupIconFile=ghessesaz.ico
 UninstallDisplayIcon={app}\ghessesaz.exe
 OutputDir=..\dist
+#ifdef Models
+OutputBaseFilename=ghessesaz-windows-setup-offline
+#else
 OutputBaseFilename=ghessesaz-windows-setup
+#endif
 Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=force
@@ -51,6 +56,11 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "..\dist\ghessesaz\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "licences\*"; DestDir: "{app}\licences"; Flags: ignoreversion
+#ifdef Models
+; Where the engine looks for them; they are large and hardly get smaller. Asked about at uninstall.
+Source: "{#Models}\*"; DestDir: "{code:ModelsFolder}"; Flags: ignoreversion recursesubdirs createallsubdirs nocompression uninsneveruninstall
+#endif
 
 [Icons]
 Name: "{autoprograms}\{cm:Name}"; Filename: "{app}\ghessesaz.exe"
@@ -64,6 +74,38 @@ Filename: "{app}\ghessesaz.exe"; Description: "{cm:LaunchProgram,{cm:Name}}"; Fl
 Type: filesandordirs; Name: "{localappdata}\Ghessesaz"
 
 [Code]
+function UserModels(): String;
+begin
+  Result := ExpandConstant('{%USERPROFILE}\.ghessesaz\models');
+end;
+
+function ModelsFolder(Param: String): String;
+begin
+  Result := GetEnv('GHESSESAZ_MODELS');
+  if Result = '' then
+    Result := UserModels();
+end;
+
+// The MCP bridges that assistants started have no window and hold the files too.
+procedure EndOthers(Exe: String);
+var
+  Locator, Found: Variant;
+  Quoted: String;
+  I: Integer;
+begin
+  Quoted := Exe;
+  StringChangeEx(Quoted, '\', '\\', True);
+  StringChangeEx(Quoted, '''', '\''', True);
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Found := Locator.ConnectServer('.', 'root\cimv2').ExecQuery('SELECT * FROM Win32_Process WHERE ExecutablePath = ''' + Quoted + '''');
+    for I := 0 to Found.Count - 1 do
+      Found.ItemIndex(I).Terminate();
+  except
+    Log('Could not look for running copies: ' + GetExceptionMessage);
+  end;
+end;
+
 // A running program holds its files. It has no window to close, so it is asked to through --quit.
 procedure CloseProgram();
 var
@@ -72,7 +114,10 @@ var
 begin
   Exe := ExpandConstant('{app}\ghessesaz.exe');
   if FileExists(Exe) then
+  begin
     Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    EndOthers(Exe);
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -87,7 +132,7 @@ var
 begin
   if Step = usUninstall then
     CloseProgram();
-  Models := ExpandConstant('{%USERPROFILE}\.ghessesaz\models');
+  Models := UserModels();
   if (Step = usPostUninstall) and DirExists(Models) and not UninstallSilent then
     if MsgBox(FmtMessage(CustomMessage('DeleteModels'), [Models]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(Models, True, True, True);
