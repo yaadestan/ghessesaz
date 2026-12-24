@@ -1,0 +1,13 @@
+node_modules/
+web/dist/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+target/
+models/
+*.wav
+*.log
+.env*
+CLAUDE.md
+.claude/

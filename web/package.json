@@ -1,0 +1,29 @@
+{
+  "name": "ghessesaz-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "build": "vue-tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
+    "@fontsource/lalezar": "^5.3.1",
+    "@lucide/vue": "^1.96.0",
+    "idb": "^8.0.4",
+    "pinia": "^4.1.1",
+    "vazirmatn": "^33.0.3",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.2",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.4"
+  }
+}

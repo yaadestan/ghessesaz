@@ -1,0 +1,51 @@
+import { hisses, measureVoice, type VoiceTraits } from '../audio/acoustics'
+import { seconds, type Samples } from '../audio/signal'
+import { letters, similarity } from '../text/persian'
+
+/** One generation of a segment and what was found out about it. */
+export interface Take {
+  seed: number
+  /** The reference clip or the studio voice it was made with. */
+  voiceId: string
+  audio: Samples
+  heard: string
+  accuracy: number
+  hiss: boolean
+  /** Its length against what the text needs: 1 is natural. */
+  pace: number
+  traits: VoiceTraits
+}
+
+const LETTERS_A_SECOND = 11
+export const ACCURATE = 0.9
+
+export function assess(text: string, audio: Samples, heard: string, seed: number, voiceId: string): Take {
+  const expected = Math.max(0.6, letters(text).length / LETTERS_A_SECOND)
+  return {
+    seed,
+    voiceId,
+    audio,
+    heard,
+    accuracy: similarity(text, heard),
+    hiss: hisses(audio),
+    pace: seconds(audio) / expected,
+    traits: measureVoice(audio),
+  }
+}
+
+/** Fit to be used without asking the user. */
+export const isSound = (take: Take) => !take.hiss && take.accuracy >= ACCURATE && take.pace > 0.55 && take.pace < 2.2
+
+/** How unfit a take is by itself, in the unit of the pitch: one semitone is one point. */
+export function flaws(take: Take): number {
+  const { pitch, pitchDrift, toneDrift } = take.traits
+  return (
+    (isSound(take) ? 0 : 50) +
+    (take.hiss ? 50 : 0) +
+    (1 - take.accuracy) * 60 +
+    Math.abs(Math.log2(take.pace)) * 1.5 +
+    pitchDrift * 0.5 +
+    toneDrift * 0.4 +
+    (pitch === undefined ? 2 : 0)
+  )
+}

@@ -1,0 +1,81 @@
+import http.server
+import threading
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from ghessesaz_engine.api import create_app
+from ghessesaz_engine.models import ModelStore, fetch
+
+
+class FakeSpeaker:
+    def encode_voice(self, clip):
+        return np.ones((len(clip) // 1920, 32), "f4")
+
+    def speak(self, text, voice, seed, temperature, pause):
+        self.said = (text, voice.shape, seed)
+        return np.full(2400, 0.5, "f4")
+
+
+@pytest.fixture
+def speaker():
+    return FakeSpeaker()
+
+
+@pytest.fixture
+def client(tmp_path, speaker):
+    (tmp_path / "model").write_bytes(b"weights")
+    return TestClient(create_app(ModelStore(tmp_path, {"model": "unused"}), speaker))
+
+
+def test_a_clip_becomes_a_voice_that_speaks(client, speaker):
+    voice = client.post("/api/voice", content=np.zeros(19200, "f4").tobytes())
+    assert voice.status_code == 200
+    sound = client.post("/api/speech", params={"text": "سلام", "seed": 7}, content=voice.content)
+    assert np.frombuffer(sound.content, "<f4").tolist() == [0.5] * 2400
+    assert speaker.said == ("سلام", (10, 32), 7)
+
+
+@pytest.mark.parametrize("body", [b"", b"123", np.array([np.nan], "f4").tobytes()])
+def test_a_broken_clip_is_refused(client, body):
+    assert client.post("/api/voice", content=body).status_code == 422
+
+
+def test_nothing_is_spoken_before_the_model_is_here(tmp_path, speaker):
+    client = TestClient(create_app(ModelStore(tmp_path, {"model": "unused"}), speaker))
+    assert client.get("/api/status").json()["state"] == "missing"
+    assert client.post("/api/voice", content=np.zeros(8, "f4").tobytes()).status_code == 409
+
+
+def test_other_sites_cannot_use_the_engine(client):
+    assert client.get("/api/status", headers={"origin": "https://example.com"}).status_code == 403
+    assert client.get("/api/status", headers={"origin": "http://localhost:5173"}).status_code == 200
+    assert client.get("/api/status", headers={"host": "example.com"}).status_code == 400
+
+
+def test_an_interrupted_download_goes_on(tmp_path):
+    data = bytes(range(256)) * 4000
+    ranges = []
+
+    class Flaky(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked = self.headers.get("Range")
+            start = int(asked[6:-1]) if asked else 0
+            ranges.append(start)
+            self.send_response(206 if asked else 200)
+            self.send_header("Content-Length", str(len(data) - start))
+            self.end_headers()
+            self.wfile.write(data[start:] if asked else data[: len(data) // 2])
+
+        def log_message(self, *_):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Flaky)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        fetch(f"http://127.0.0.1:{server.server_port}/f", tmp_path / "f", lambda _: None)
+    finally:
+        server.shutdown()
+    assert (tmp_path / "f").read_bytes() == data
+    assert ranges == [0, len(data) // 2]

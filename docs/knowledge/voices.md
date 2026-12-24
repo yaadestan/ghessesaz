@@ -1,0 +1,11 @@
+# Reference clips
+
+- 3 to 5 seconds of continuous speech, close to the microphone, dry room, no music.
+- The clip is the acting. Its mood is what the story will sound like.
+- **Fear:** clips made with `[trembling voice]` or breathy tags sounded seductive, and with `[shouting]` angry. The best result was the calm clip of the character with hesitant punctuation.
+- **Anger:** a really angry clip works well. Keep it for angry lines only.
+- Listen to a generated clip before using it. ElevenLabs misread «آهای» as well.
+- All clips of a character must come from the same voice, distance and room.
+- Get permission before copying a real person's voice.
+
+`domain/casting/voiceBrief.ts` holds the scripts and descriptions that follow these rules.

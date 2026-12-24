@@ -1,0 +1,19 @@
+# Pokka for the browser WITH voice cloning. The official pokka-wasm speaks with ready-made voices only; the encoder is in pokka-core.
+[package]
+name = "pokka-browser"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pokka-core = { git = "https://github.com/bgub/pokka", tag = "v1.0.5", default-features = false, features = ["wgpu-web"] }
+wasm-bindgen = "=0.2.129"
+wasm-bindgen-futures = "0.4"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

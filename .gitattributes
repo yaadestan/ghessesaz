@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.bat eol=crlf
+*.wasm binary
+*.mp3 binary
+*.png binary
+web/public/pokka/pokka_browser.js linguist-generated

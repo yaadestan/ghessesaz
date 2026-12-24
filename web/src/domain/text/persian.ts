@@ -1,0 +1,73 @@
+/** Persian text rules shared by every context: one spelling of each letter, spoken numbers, and comparison of two texts. */
+
+const ZWNJ = '\u200c'
+const VARIANTS: Record<string, string> = { ي: 'ی', ى: 'ی', ك: 'ک', ة: 'ه', ە: 'ه', ہ: 'ه', ھ: 'ه', ـ: '', '\u200e': '', '\u200f': '', '\ufeff': '', '\u00a0': ' ' }
+const MARKS = /[\u064b-\u0652\u0654\u0670]/g
+
+const ONES = ['صفر', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه', 'ده', 'یازده', 'دوازده', 'سیزده', 'چهارده', 'پانزده', 'شانزده', 'هفده', 'هجده', 'نوزده']
+const TENS = ['', '', 'بیست', 'سی', 'چهل', 'پنجاه', 'شصت', 'هفتاد', 'هشتاد', 'نود']
+const HUNDREDS = ['', 'صد', 'دویست', 'سیصد', 'چهارصد', 'پانصد', 'ششصد', 'هفتصد', 'هشتصد', 'نهصد']
+const SCALES: [number, string][] = [
+  [1e9, 'میلیارد'],
+  [1e6, 'میلیون'],
+  [1e3, 'هزار'],
+]
+
+/** One code point for each letter, ASCII digits, tidy spaces. Line breaks stay. */
+export function normalizeCharacters(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/./gu, (c) => VARIANTS[c] ?? c)
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/\u200c{2,}/g, ZWNJ)
+    .replace(/[ \t]+/g, ' ')
+}
+
+/** 0 to 999,999,999,999 as words. */
+export function cardinal(n: number): string {
+  if (n < 20) return ONES[n]!
+  const parts: string[] = []
+  for (const [size, name] of SCALES) {
+    const count = Math.floor(n / size)
+    if (count) parts.push(count === 1 && size === 1e3 ? name : `${cardinal(count)} ${name}`)
+    n %= size
+  }
+  if (n >= 100) parts.push(HUNDREDS[Math.floor(n / 100)]!)
+  n %= 100
+  if (n >= 20) {
+    parts.push(TENS[Math.floor(n / 10)]!)
+    n %= 10
+  }
+  if (n > 0) parts.push(ONES[n]!)
+  return parts.join(' و ')
+}
+
+/** What the speech model should read: it has no number rules for Persian. */
+export function spokenNumbers(text: string): string {
+  return text.replace(/\d{1,3}(?:[,٬]\d{3})+|\d{1,12}/g, (digits) => cardinal(Number(digits.replace(/[,٬]/g, ''))))
+}
+
+/** Only the letters, without vowel marks, spaces and punctuation: what a recogniser can be expected to agree on. */
+export function letters(text: string): string {
+  return spokenNumbers(normalizeCharacters(text))
+    .replace(MARKS, '')
+    .replace(/أ|إ/g, 'ا')
+    .replace(/[^\p{L}]/gu, '')
+}
+
+/** 1 for the same letters, 0 for nothing in common (normalised edit distance). */
+export function similarity(a: string, b: string): number {
+  const x = letters(a)
+  const y = letters(b)
+  if (!x.length || !y.length) return x === y ? 1 : 0
+  let row = Array.from({ length: y.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= x.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= y.length; j++) {
+      next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (x[i - 1] === y[j - 1] ? 0 : 1))
+    }
+    row = next
+  }
+  return 1 - row[y.length]! / Math.max(x.length, y.length)
+}
