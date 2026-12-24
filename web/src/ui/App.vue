@@ -1,106 +1,93 @@
 <script setup lang="ts">
-import { AudioLines, BookOpen, CircleHelp, Headphones, Plus, Trash2, UsersRound } from '@lucide/vue'
-import { computed, onMounted, ref } from 'vue'
-import { confirmed } from './ask'
+import { BookA, CircleHelp, CodeXml, House, LibraryBig, Theater } from '@lucide/vue'
+import { onMounted, ref } from 'vue'
+import type { PromptWishes } from '@/domain/story/promptWishes'
 import AskDialog from './components/AskDialog.vue'
+import ThemeButton from './components/ThemeButton.vue'
+import DeskPage from './desk/DeskPage.vue'
 import GuidePage from './GuidePage.vue'
+import HomePage from './home/HomePage.vue'
+import LibraryPage from './library/LibraryPage.vue'
+import ContextMenu from './menu/ContextMenu.vue'
 import { usePlayer } from './player'
-import JourneyScene from './scene/JourneyScene.vue'
+import PronunciationPage from './pronunciation/PronunciationPage.vue'
 import PumpkinMark from './scene/PumpkinMark.vue'
-import ProduceStep from './steps/ProduceStep.vue'
-import RolesStep from './steps/RolesStep.vue'
-import TextStep from './steps/TextStep.vue'
-import VoicesStep from './steps/VoicesStep.vue'
-import { useProduction } from './stores/production'
 import { useSettings } from './stores/settings'
 import { useStory } from './stores/story'
+import NewStoryPage from './write/NewStoryPage.vue'
+import SourcePage from './write/SourcePage.vue'
 
+type Page = 'home' | 'new' | 'desk' | 'source' | 'library' | 'words' | 'guide'
 const story = useStory()
 const settings = useSettings()
-const production = useProduction()
-const player = usePlayer()
+const { playing, stop } = usePlayer()
+const page = ref<Page>('home')
+const begins = ref<PromptWishes['task']>('write')
+const PLACES = { home: ['خانه', House], library: ['صداها', LibraryBig], words: ['تلفظ‌ها', BookA], guide: ['راهنما', CircleHelp] } as const
 
-const VIEWS = [TextStep, RolesStep, VoicesStep, ProduceStep]
-const step = ref(0)
-const reading = ref(false)
-const stops = computed(() => {
-  const read = story.project.entries.length > 0
-  return [
-    { name: 'متن', icon: BookOpen, open: true },
-    { name: 'نقش‌ها', icon: UsersRound, open: read },
-    { name: 'صداها', icon: AudioLines, open: read },
-    { name: 'شنیدن', icon: Headphones, open: read },
-  ]
-})
-const welcome = computed(() => step.value === 0 && !reading.value)
-
-function go(to: number) {
-  player.stop()
-  step.value = to
-  reading.value = false
+function show(wanted: Page) {
+  stop()
+  page.value = wanted
+  if (location.hash.slice(1) !== wanted) location.hash = wanted
   scrollTo({ top: 0 })
 }
-function begin() {
-  story.start()
-  go(0)
+/** The browser's back button works too. */
+function follow() {
+  const wanted = location.hash.slice(1) as Page
+  const known: readonly Page[] = ['home', 'new', 'desk', 'source', 'library', 'words', 'guide']
+  const needsStory = wanted === 'desk' || wanted === 'source'
+  show(known.includes(wanted) && !(needsStory && !story.project.entries.length) ? wanted : 'home')
 }
-async function open(event: Event) {
-  await story.open((event.target as HTMLSelectElement).value)
-  go(0)
+function begin(from: PromptWishes['task']) {
+  begins.value = from
+  show('new')
 }
-async function remove() {
-  if (!(await confirmed(`«${story.project.title}» پاک شود؟`, 'پاک کن', 'متن، صداها و برداشت‌هایش برای همیشه پاک می‌شوند.'))) return
-  await story.remove(story.project.id)
-  go(0)
-}
-
-onMounted(() => Promise.all([story.openLatest(), settings.findEngine()]))
+onMounted(async () => {
+  addEventListener('hashchange', follow)
+  await Promise.all([story.openLatest(), settings.findEngine()])
+  follow()
+})
 </script>
 
 <template>
-  <header>
-    <JourneyScene :stops="stops" :current="reading ? undefined : step" :progress="production.share" :tall="welcome" @go="go">
-      <div class="bar">
-        <button class="brand" type="button" @click="go(0)"><PumpkinMark /><span :class="{ spare: story.shelf.length }">قصه‌ساز</span></button>
-        <div class="shelf">
-          <select v-if="story.shelf.length" :value="story.project.id" :disabled="production.running" aria-label="قصه‌های من" @change="open">
-            <option v-if="!story.shelf.some((s) => s.id === story.project.id)" :value="story.project.id">قصهٔ تازه</option>
-            <option v-for="item in story.shelf" :key="item.id" :value="item.id">{{ item.title }}</option>
-          </select>
-          <button v-if="story.project.entries.length" type="button" :disabled="production.running" title="قصهٔ تازه" @click="begin"><Plus :size="20" aria-hidden="true" /><span>قصهٔ تازه</span></button>
-          <button v-if="story.project.entries.length" type="button" :disabled="production.running" title="پاک کردن این قصه" aria-label="پاک کردن این قصه" @click="remove"><Trash2 :size="20" aria-hidden="true" /></button>
-          <button type="button" title="راهنما" :aria-pressed="reading" @click="reading = !reading"><CircleHelp :size="20" aria-hidden="true" /><span>راهنما</span></button>
-        </div>
-      </div>
-      <h1 v-if="welcome">متن قصه از تو،<br />نمایش رادیویی از ما</h1>
-    </JourneyScene>
-  </header>
-  <main>
-    <GuidePage v-if="reading" @start="go(0)" />
-    <component :is="VIEWS[step]" v-else :key="step" @next="go(step + 1)" />
-  </main>
-  <footer>
-    <p>قصه و صدایت در همین مرورگر می‌ماند، مگر خودت ElevenLabs را انتخاب کنی.</p>
-    <a href="https://github.com/yaadestan/ghessesaz">کد و مستندات در GitHub</a>
-  </footer>
+  <DeskPage v-if="page === 'desk'" @home="show('home')" @source="show('source')" @guide="show('guide')" />
+  <div v-else class="shell">
+    <header class="booth">
+      <button type="button" class="brand" @click="show('home')"><PumpkinMark :singing="Boolean(playing)" />قصه‌ساز</button>
+      <nav aria-label="بخش‌ها">
+        <button v-for="([name, icon], id) in PLACES" :key="id" type="button" class="bare" :aria-current="page === id ? 'page' : undefined" @click="show(id)"><component :is="icon" :size="19" aria-hidden="true" /><span>{{ name }}</span></button>
+      </nav>
+      <ThemeButton />
+      <button v-if="page !== 'home' && story.project.entries.length" type="button" class="back" aria-label="استودیو" title="استودیو" @click="show('desk')"><Theater :size="19" aria-hidden="true" /><span>استودیو</span></button>
+    </header>
+    <main>
+      <HomePage v-if="page === 'home'" @begin="begin" @desk="show('desk')" />
+      <NewStoryPage v-else-if="page === 'new'" :key="begins" :from="begins" @done="show('desk')" />
+      <SourcePage v-else-if="page === 'source'" @done="show('desk')" />
+      <LibraryPage v-else-if="page === 'library'" />
+      <PronunciationPage v-else-if="page === 'words'" />
+      <GuidePage v-else @start="show('home')" />
+    </main>
+    <footer>
+      <p>ساختهٔ <strong>سجاد ثروت‌جو</strong></p>
+      <p class="quiet">قصه و صدایت در همین مرورگر می‌ماند، مگر خودت سرویس دیگری را انتخاب کنی.</p>
+      <a class="button bare" href="https://github.com/yaadestan/ghessesaz"><CodeXml :size="18" aria-hidden="true" />کد برنامه در GitHub</a>
+    </footer>
+  </div>
   <AskDialog />
+  <ContextMenu />
 </template>
 
 <style scoped>
-.bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.brand { display: flex; align-items: center; gap: 0.4rem; padding: 0; border: 0; background: none; font: 1.75rem/1 'Lalezar', sans-serif; }
-.brand:hover:not(:disabled) { background: none; }
-.brand svg { inline-size: 2.6rem; }
-.shelf { display: flex; gap: 0.4rem; min-inline-size: 0; }
-.shelf > * { border-color: var(--ink); background: var(--sheet); }
-.shelf select { min-inline-size: 0; max-inline-size: 13rem; }
-h1 { margin-block-start: clamp(1rem, 3vw, 2.25rem); font: clamp(2.4rem, 6.2vw, 5rem) / 1.12 'Lalezar', sans-serif; }
-main { max-inline-size: 66rem; margin-inline: auto; padding: 2.5rem clamp(1rem, 4vw, 2rem) 4rem; }
-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 2rem; padding: 1.5rem clamp(1rem, 4vw, 3rem); background: var(--ink); color: #fff; }
-footer a { color: var(--saffron); }
-@media (max-width: 48rem) {
-  .shelf span { display: none; }
-  .shelf select { max-inline-size: 9rem; }
-}
-@media (max-width: 30rem) { .brand .spare { position: absolute; clip-path: inset(50%); } .shelf button { padding-inline: 0.7rem; } }
+.shell { display: flex; flex-direction: column; min-block-size: 100dvh; }
+header { border-block-end: 1px solid var(--line); position: sticky; inset-block-start: 0; z-index: 10; display: flex; align-items: center; gap: 0.5rem 1.5rem; padding: 0.4rem var(--gutter); }
+.brand { gap: 0.6rem; padding-inline: 0; border: 0; background: none; font: 1.6rem/1 'Lalezar', sans-serif; }
+.brand:hover:not(:disabled) { background: none; color: var(--accent); }
+.brand svg { inline-size: 2.2rem; }
+nav { display: flex; flex: 1; }
+[aria-current] { color: var(--accent); font-weight: 800; }
+main { flex: 1; }
+footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 2rem; padding: 1rem var(--gutter); border-block-start: 1px solid var(--line); font-size: 0.875rem; }
+@media (max-width: 26rem) { header .back span, .brand svg { display: none; } }
+@media (max-width: 40rem) { nav span { display: none; } header { gap: 0.25rem; } nav { justify-content: end; } }
 </style>

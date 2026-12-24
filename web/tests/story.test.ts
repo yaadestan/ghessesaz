@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { subjectOf } from '@/domain/story/attribution'
-import { moodFromDirection } from '@/domain/story/mood'
+import { actedText, hasNotes, plainText } from '@/domain/story/delivery'
+import { moodFromDirection, moodFromSpeech } from '@/domain/story/mood'
 import { parseScript } from '@/domain/story/scriptParser'
 import { charactersOf, isSpeech, renameCharacter } from '@/domain/story/story'
 
@@ -13,7 +14,7 @@ const spoken = (text: string) => parse(text).filter(isSpeech).map(({ speaker, mo
 describe('a script', () => {
   it('has names, moods, pauses, sounds and comments', () => {
     const entries = parse('# آغاز\nراوی: یکی بود.\n~ 1.5\n* در | 3\nپیرزن (ترسیده): کمک!\n')
-    expect(entries.map((e) => (isSpeech(e) ? `${e.speaker}/${e.mood}/${e.text}` : e.kind === 'pause' ? e.seconds : `${e.label}/${e.seconds}`))).toEqual([
+    expect(entries.map((e) => (isSpeech(e) ? `${e.speaker}/${e.mood}/${e.text}` : e.kind === 'pause' ? e.seconds : e.kind === 'cue' ? `${e.label}/${e.seconds}` : e.label))).toEqual([
       'راوی/neutral/یکی بود.',
       1.5,
       'در/3',
@@ -21,8 +22,25 @@ describe('a script', () => {
     ])
   })
 
-  it('takes the mood of English tags and leaves the tags out', () => {
-    expect(spoken('گرگ: [growling, menacing] وایسا! [chuckles] کجا؟')).toEqual([['گرگ', 'angry', 'وایسا! کجا؟']])
+  it('takes the mood of English tags and keeps them for the actor', () => {
+    expect(spoken('گرگ: [growling, menacing] وایسا! [chuckles] کجا؟')).toEqual([['گرگ', 'angry', '[growling, menacing] وایسا! [chuckles] کجا؟']])
+    expect(spoken('گرگ: [laughs]')).toEqual([])
+  })
+
+  it('shows only the words to whoever does not act', () => {
+    const line = '[scared] وای… [gulps] این کرم /keɾm/، چیه؟'
+    expect(plainText(line)).toBe('وای… این کرم، چیه؟')
+    expect(actedText(line)).toBe('[scared] وای… [gulps] این /keɾm/، چیه؟')
+    expect([hasNotes(line), hasNotes('سلام، خوبی؟')]).toEqual([true, false])
+  })
+
+  it('has descriptions of its sounds and backgrounds', () => {
+    expect(parse('* در | 2 | old door creaks\n* باد\n& جنگل شب | forest at night\n&')).toMatchObject([
+      { kind: 'cue', label: 'در', seconds: 2, prompt: 'old door creaks' },
+      { kind: 'cue', label: 'باد', seconds: 4 },
+      { kind: 'ambience', label: 'جنگل شب', prompt: 'forest at night' },
+      { kind: 'ambience', label: '' },
+    ])
   })
 
   it('turns a pause tag into a pause', () => {
@@ -61,6 +79,12 @@ describe('prose', () => {
     expect(spoken('اسم این قصه «کدوی قلقله‌زن» است.')).toEqual([['راوی', 'neutral', 'اسم این قصه «کدوی قلقله‌زن» است.']])
   })
 
+  it('does not read the title aloud', () => {
+    expect(spoken('روباه و کلاغ\n\nکلاغ پنیر پیدا کرد.')).toEqual([['راوی', 'neutral', 'کلاغ پنیر پیدا کرد.']])
+    expect(spoken('یکی بود، یکی نبود\nیه کلاغ بود.')).toHaveLength(2)
+    expect(spoken('یه کلاغ بود')).toHaveLength(1)
+  })
+
   it('knows a character by its colloquial name', () => {
     expect(charactersOf(parse('گرگ گفت: «سلام.»\nگرگه گفت: «خداحافظ.»'))).toEqual(['راوی', 'گرگ'])
   })
@@ -79,6 +103,7 @@ it('an exact mood name wins over words inside it', () => {
   expect(moodFromDirection('آرام و زمزمه')).toBe('soft')
   expect(moodFromDirection('عصبانی')).toBe('angry')
   expect(moodFromDirection('نمی‌دونم')).toBeUndefined()
+  expect([moodFromSpeech('کمک!'), moodFromSpeech('به من کمک کنی؟')]).toEqual(['afraid', undefined])
 })
 
 it('renaming a character settles its guesses', () => {

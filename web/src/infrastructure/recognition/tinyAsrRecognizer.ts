@@ -1,5 +1,6 @@
 import type { OnProgress, Recognizer } from '@/application/ports'
 import type { Samples } from '@/domain/audio/signal'
+import type { HeardWord } from '@/domain/text/passage'
 import { WorkerClient } from '../workerRpc'
 import TinyAsrWorker from './tinyAsr.worker?worker'
 
@@ -11,7 +12,11 @@ export class TinyAsrRecognizer implements Recognizer {
     return this.worker.call('prepare', [], onProgress)
   }
 
-  transcribe(sound: Samples): Promise<string> {
-    return this.worker.call('transcribe', [sound])
+  words(sound: Samples): Promise<HeardWord[]> {
+    return this.worker.call('words', [sound])
+  }
+
+  async transcribe(sound: Samples): Promise<string> {
+    return (await this.words(sound)).map(({ text }) => text).join(' ')
   }
 }

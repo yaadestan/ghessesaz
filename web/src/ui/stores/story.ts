@@ -1,20 +1,24 @@
 import { defineStore } from 'pinia'
-import { computed, isReactive, ref, toRaw } from 'vue'
+import { computed, isReactive, markRaw, ref, shallowRef, toRaw } from 'vue'
 import { newSample } from '@/application/castVoices'
-import { chosenTakes, newProject, type PerformerName, type Project, type ProjectSummary } from '@/application/project'
+import { chosenTakes, newProject, soundOfTake, summaryOf, type Project, type ProjectSummary, type StudioVoice } from '@/application/project'
 import type { Samples } from '@/domain/audio/signal'
-import { clipsNeeded, uncast } from '@/domain/casting/casting'
+import { uncast } from '@/domain/casting/casting'
 import { stockCast, type StockVoice } from '@/domain/casting/stockVoices'
+import { briefFor } from '@/domain/casting/voiceBrief'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
-import { segmentsOf } from '@/domain/production/segment'
-import type { Edit, Music } from '@/domain/production/timeline'
+import type { Credit } from '@/domain/library/asset'
+import { segmentsOf, type Segment } from '@/domain/production/segment'
+import type { Music, Score } from '@/domain/production/timeline'
 import type { Take } from '@/domain/production/take'
+import type { PerformerName } from '@/domain/story/delivery'
 import type { Mood } from '@/domain/story/mood'
+import { parseNotes } from '@/domain/story/notes'
 import { parseScript } from '@/domain/story/scriptParser'
-import { charactersOf, isSpeech, moodsOf, NARRATOR, renameCharacter, type Entry } from '@/domain/story/story'
-import { misreadWords, respell } from '@/domain/text/lexicon'
-import { decode } from '@/infrastructure/audio/codec'
-import { repository } from '../services'
+import * as script from '@/domain/story/script'
+import { charactersOf, isSpeech, moodsOf, renameCharacter, type Entry, type Speech } from '@/domain/story/story'
+import { misreadWords, respell, timesIn } from '@/domain/text/lexicon'
+import { repository, stockClip } from '../services'
 
 /** A copy without Vue's proxies, which the browser's database cannot store. Sounds are shared, not copied. */
 function plain<T>(value: T): T {
@@ -25,6 +29,14 @@ function plain<T>(value: T): T {
   }
   return raw
 }
+
+/** What can be undone. Takes are not: making them costs time or money, so none is thrown away by going back. */
+const UNDOABLE = ['title', 'entries', 'notes', 'samples', 'cueSounds', 'pins', 'wishes', 'edits', 'tracks', 'intro', 'music', 'outro', 'credits', 'finish', 'performer'] as const satisfies readonly (keyof Project)[]
+type Undoable = Pick<Project, (typeof UNDOABLE)[number]>
+const DEPTH = 100
+
+/** Takes are never changed, only replaced. Vue need not watch the inside of thousands of them. */
+const still = (takes: readonly Take[]) => takes.map((take) => markRaw(take))
 
 const newId = () => crypto.randomUUID()
 const titleOf = (source: string) => source.split('\n').map((line) => line.replace(/^[#\s`]+/u, '').replace(/^راوی\s*:\s*/u, '').trim()).find(Boolean)?.slice(0, 50) ?? 'قصهٔ بی‌نام'
@@ -43,15 +55,66 @@ export const useStory = defineStore('story', () => {
   const silentCharacters = computed(() => uncast(project.value.samples, characters.value))
   const chosen = computed(() => chosenTakes(project.value))
 
-  async function save() {
+  const past = shallowRef<Undoable[]>([])
+  const future = shallowRef<Undoable[]>([])
+  const saving = ref(false)
+  let writing: Promise<void> | undefined
+  let unsaved = false
+
+  /** Writes the story down. Changes that come while it is being written go together into the next writing. */
+  function save(): Promise<void> {
     project.value.changedAt = Date.now()
-    await repository.save(plain(project.value))
-    shelf.value = await repository.list()
+    unsaved = true
+    return (writing ??= (async () => {
+      saving.value = true
+      try {
+        while (unsaved) {
+          unsaved = false
+          const now = plain(project.value)
+          await repository.save(now)
+          shelf.value = [summaryOf(now), ...shelf.value.filter(({ id }) => id !== now.id)]
+        }
+      } finally {
+        saving.value = false
+        writing = undefined
+      }
+    })())
+  }
+
+  const board = () => Object.fromEntries(UNDOABLE.map((key) => [key, project.value[key]])) as unknown as Undoable
+  /** Every change of the user goes through here, so that it can be undone. */
+  function change(next: Partial<Undoable>) {
+    past.value = [...past.value, board()].slice(-DEPTH)
+    future.value = []
+    Object.assign(project.value, next)
+    return save()
+  }
+  function travel(from: typeof past, to: typeof past) {
+    const target = from.value.at(-1)
+    if (!target) return
+    from.value = from.value.slice(0, -1)
+    to.value = [...to.value, board()]
+    Object.assign(project.value, target)
+    return save()
+  }
+
+  async function show(next: Project) {
+    await writing
+    for (const [id, takes] of Object.entries(next.takes)) next.takes[id] = still(takes)
+    project.value = next
+    past.value = future.value = []
   }
 
   async function open(id: string) {
     const found = await repository.load(id)
-    if (found) project.value = found
+    if (found) await show(found)
+  }
+
+  /** A story from a backup file, beside those that are here. */
+  async function restore(backup: Project) {
+    await show(backup)
+    await save()
+    for (const id of Object.keys(backup.takes)) await repository.saveTakes(plain(project.value), id)
   }
 
   async function openLatest() {
@@ -59,133 +122,177 @@ export const useStory = defineStore('story', () => {
     if (shelf.value[0]) await open(shelf.value[0].id)
   }
 
-  function start() {
-    project.value = newProject(newId())
-  }
+  const start = () => show(newProject(newId()))
 
   async function remove(id: string) {
     await repository.remove(id)
     shelf.value = await repository.list()
-    if (project.value.id === id) start()
+    if (project.value.id === id) await start()
   }
 
   /** Reads the text again. Clips stay with the characters of the same name. */
   async function analyse(source: string) {
     project.value.source = source
-    project.value.title = titleOf(source)
-    project.value.entries = parseScript(source, newId)
-    if (silentCharacters.value.includes(NARRATOR)) await giveStockVoice(NARRATOR, 'narrator')
-    await save()
+    // What the text cannot say stays with the lines that are still there.
+    const known = new Map(project.value.entries.flatMap((entry) => (isSpeech(entry) && (entry.said || entry.overlap) ? [[entry.text, { ...(entry.said && { said: entry.said }), ...(entry.overlap && { overlap: entry.overlap }) }]] : [])))
+    const entries = parseScript(source, newId).map((entry) => (isSpeech(entry) ? { ...entry, ...known.get(entry.text) } : entry))
+    await change({ title: titleOf(source), entries, notes: parseNotes(source, charactersOf(entries)) })
   }
 
-  const editEntry = <T extends Entry>(id: string, change: Partial<T>) => {
-    const at = project.value.entries.findIndex((entry) => entry.id === id)
-    if (at >= 0) project.value.entries[at] = { ...project.value.entries[at]!, ...change } as Entry
-    return save()
+  /** A story of its own from a text; there is nothing before it to go back to. */
+  async function begin(source: string, withVoices = false) {
+    await start()
+    await analyse(source)
+    if (withVoices) await castWithStockVoices()
+    past.value = []
   }
 
-  const removeEntry = (id: string) => {
-    project.value.entries = project.value.entries.filter((entry) => entry.id !== id)
-    return save()
+  const editEntry = <T extends Entry>(id: string, by: Partial<T>) => change({ entries: script.change(project.value.entries, id, by) })
+  /** How one word is said in one place of a segment; without a spelling, as everywhere else again. */
+  function sayHere(segment: Segment, word: string, nth: number, use?: string) {
+    let left = nth
+    for (const id of segment.lineIds) {
+      const line = project.value.entries.find((entry) => entry.id === id)
+      if (!line || !isSpeech(line)) continue
+      const times = timesIn(line.text, word)
+      if (left < times) return editEntry<Speech>(id, { said: [...(line.said ?? []).filter((spot) => spot.word !== word || spot.nth !== left), ...(use === undefined ? [] : [{ word, nth: left, use }])] })
+      left -= times
+    }
+  }
+  const removeEntry = (id: string) => change({ entries: script.without(project.value.entries, id) })
+  const moveEntry = (id: string, before: string | undefined) => change({ entries: script.move(project.value.entries, id, before) })
+  const shiftEntry = (id: string, by: -1 | 1) => change({ entries: script.shift(project.value.entries, id, by) })
+
+  /** Puts something new after an entry, or at the start, and returns its id. */
+  function insert(after: string | undefined, kind: Entry['kind']): string {
+    const id = newId()
+    const NEW: Record<Entry['kind'], () => Entry> = {
+      speech: () => script.reply(project.value.entries, after, id),
+      pause: () => ({ kind: 'pause', id, seconds: 1 }),
+      cue: () => ({ kind: 'cue', id, label: 'صدای تازه', seconds: 3 }),
+      ambience: () => ({ kind: 'ambience', id, label: 'زمینهٔ تازه' }),
+    }
+    void change({ entries: script.insertAfter(project.value.entries, after, NEW[kind]()) })
+    return id
+  }
+
+  /** Cuts a line in two where the cursor is, and returns the id of the second half. */
+  function split(id: string, at: number): string {
+    const second = newId()
+    void change({ entries: script.split(project.value.entries, id, at, second) })
+    return second
+  }
+
+  /** Part of a line in another mood or by someone else; the rest of the line stays as it was. */
+  const carve = (id: string, from: number, to: number, by: Partial<Speech>) => change({ entries: script.carve(project.value.entries, id, from, to, by, [newId(), newId()]) })
+  /** The words before a place, a silence, and the words after it. */
+  function pauseAt(id: string, at: number) {
+    const second = newId()
+    const halves = script.split(project.value.entries, id, at, second)
+    const pause = newId()
+    void change({ entries: script.insertAfter(halves, id, { kind: 'pause', id: pause, seconds: 1 }) })
+    return pause
+  }
+  function duplicate(id: string) {
+    const entry = project.value.entries.find((known) => known.id === id)
+    if (!entry) return
+    const copy = { ...entry, id: newId() }
+    const sound = project.value.cueSounds[id]
+    return change({ entries: script.insertAfter(project.value.entries, id, copy), ...(sound && { cueSounds: { ...project.value.cueSounds, [copy.id]: sound } }) })
   }
 
   const rename = (from: string, to: string) => {
-    project.value.entries = renameCharacter(project.value.entries, from, to)
-    project.value.samples = project.value.samples.map((sample) => (sample.character === from ? { ...sample, character: to } : sample))
     const { [from]: voice, ...others } = project.value.studioVoices
     if (voice) project.value.studioVoices = { ...others, [to]: voice }
-    return save()
+    const { [from]: track, ...tracks } = project.value.tracks
+    const { [from]: note, ...voices } = project.value.notes.voices
+    return change({
+      entries: renameCharacter(project.value.entries, from, to),
+      ...(note && { notes: { ...project.value.notes, voices: { [to]: note, ...voices } } }),
+      samples: project.value.samples.map((sample) => (sample.character === from ? { ...sample, character: to } : sample)),
+      ...(track && { tracks: { ...tracks, [to]: track } }),
+    })
   }
 
-  const fixMisread = () => {
-    project.value.entries = project.value.entries.map((entry) => (isSpeech(entry) ? { ...entry, text: respell(entry.text) } : entry))
-    return save()
+  const fixMisread = () => change({ entries: project.value.entries.map((entry) => (isSpeech(entry) ? { ...entry, text: respell(entry.text) } : entry)) })
+
+  /** Who made the sound at a place; nobody has to be named for the user's own. */
+  const credited = (place: string, credit: Credit | undefined): Pick<Project, 'credits'> => {
+    const { [place]: _, ...others } = project.value.credits
+    return { credits: credit ? { ...others, [place]: credit } : others }
   }
 
   /** A new clip takes the place of the character's earlier one for the same mood. */
-  function addSample(sample: VoiceSample) {
-    project.value.samples = [...project.value.samples.filter((s) => s.character !== sample.character || s.mood !== sample.mood), sample]
-    return save()
-  }
+  const withSample = (samples: readonly VoiceSample[], sample: VoiceSample) => [...samples.filter((s) => s.character !== sample.character || s.mood !== sample.mood), sample]
+  const addSample = (sample: VoiceSample, credit?: Credit) => change({ samples: withSample(project.value.samples, sample), ...credited(sample.id, credit) })
 
   /** A ready voice of the program, as the character's calm clip. */
-  async function giveStockVoice(character: string, voice: StockVoice) {
-    const file = await fetch(new URL(`voices/${voice}.mp3`, document.baseURI))
-    if (!file.ok) throw new Error(`HTTP ${file.status}: ${voice}.mp3`)
-    await addSample(newSample(character, 'neutral', 'bundled', await decode(await file.arrayBuffer())))
-  }
+  const stockSample = async (character: string, voice: StockVoice) => newSample(character, 'neutral', 'bundled', await stockClip(voice))
 
   const castWithStockVoices = async () => {
-    const silent = [...silentCharacters.value]
     const cast = stockCast(characters.value)
-    for (const character of silent) await giveStockVoice(character, cast.get(character)!)
+    const made = await Promise.all(silentCharacters.value.map((character) => stockSample(character, cast.get(character)!)))
+    await change({ samples: made.reduce(withSample, project.value.samples) })
   }
 
-  const removeSample = (id: string) => {
-    project.value.samples = project.value.samples.filter((sample) => sample.id !== id)
-    return save()
+  /** Another voice for a character, in all its moods at once. */
+  async function recast(character: string, clips: readonly { sample: VoiceSample; credit?: Credit }[], voice: StudioVoice | undefined) {
+    const { [character]: _, ...others } = project.value.studioVoices
+    project.value.studioVoices = voice ? { ...others, [character]: { ...voice } } : others
+    const credits = Object.assign({}, project.value.credits, ...clips.map(({ sample, credit }) => (credit ? { [sample.id]: credit } : {})))
+    await change({ samples: [...project.value.samples.filter((sample) => sample.character !== character), ...clips.map(({ sample }) => sample)], credits })
   }
 
-  const setCueSound = (id: string, sound: Samples) => {
-    project.value.cueSounds[id] = sound
-    return save()
+  const removeSample = (id: string) => change({ samples: project.value.samples.filter((sample) => sample.id !== id) })
+  const setCueSound = (id: string, sound: Samples, credit?: Credit) => change({ cueSounds: { ...project.value.cueSounds, [id]: sound }, ...credited(id, credit) })
+  /** The music that the script describes is not wanted; music that is there stays. */
+  const forgetMusicNotes = () => change({ notes: { ...project.value.notes, music: {} } })
+  /** Other music starts without what was changed about the one before. */
+  const setMusic = (score: Score, music: Music | undefined, credit?: Credit) => {
+    const { [score]: _, ...edits } = project.value.edits
+    return change({ [score]: music, edits, ...credited(score, credit) })
   }
 
   async function setTakes(segmentId: string, takes: Take[]) {
-    project.value.takes[segmentId] = takes
-    await repository.saveTakes(plain(project.value), segmentId)
+    project.value.takes[segmentId] = still(takes)
+    await repository.saveTakes(toRaw(project.value), segmentId)
   }
 
-  const pin = (segmentId: string, seed: number | undefined) => {
-    if (seed === undefined) delete project.value.pins[segmentId]
-    else project.value.pins[segmentId] = seed
-    return save()
+  const unpinned = (segmentId: string) => Object.fromEntries(Object.entries(project.value.pins).filter(([id]) => id !== segmentId))
+  const pin = (segmentId: string, seed: number | undefined) => change({ pins: { ...unpinned(segmentId), ...(seed !== undefined && { [segmentId]: seed }) } })
+
+  async function dropTakes(segmentId: string, seeds: readonly number[]) {
+    if (seeds.includes(project.value.pins[segmentId]!)) project.value.pins = unpinned(segmentId)
+    await setTakes(segmentId, (project.value.takes[segmentId] ?? []).filter((take) => !seeds.includes(take.seed)))
+    await save()
   }
+  const dropTake = (segmentId: string, seed: number) => dropTakes(segmentId, [seed])
 
   /** Drops the take in use, so that it is not chosen again. */
   async function reject(segmentId: string) {
     const refused = chosen.value.get(segmentId)
-    delete project.value.pins[segmentId]
-    if (refused) await setTakes(segmentId, (project.value.takes[segmentId] ?? []).filter((take) => take.seed !== refused.seed))
-    await save()
+    if (refused) await dropTake(segmentId, refused.seed)
   }
 
-  const setMood = (lineIds: readonly string[], mood: Mood) => {
-    project.value.entries = project.value.entries.map((entry) => (isSpeech(entry) && lineIds.includes(entry.id) ? { ...entry, mood } : entry))
-    return save()
-  }
+  const setMood = (lineIds: readonly string[], mood: Mood) => change({ entries: project.value.entries.map((entry) => (isSpeech(entry) && lineIds.includes(entry.id) ? { ...entry, mood } : entry)) })
+  /** A take as it is heard in the story. */
+  const heard = (segmentId: string, take: Take) => soundOfTake(project.value, segmentId, take)
+  const wish = (segmentId: string, text: string) => change({ wishes: { ...project.value.wishes, [segmentId]: text } })
+  const performBy = (performer: PerformerName) => change({ performer })
+  const retitle = (title: string) => change({ title: title.trim() || project.value.title })
 
-  /** From now on the voice gets `use` wherever the text has `word`. */
-  const pronounce = (word: string, use: string) => {
-    project.value.pronunciations = [...project.value.pronunciations.filter((known) => known.word !== word), { word, use }]
-    return save()
-  }
+  const moodsUsed = (character: string): Mood[] => [...new Set<Mood>(['neutral', ...moodsOf(project.value.entries, character)])]
 
-  const wish = (segmentId: string, text: string) => {
-    project.value.wishes[segmentId] = text
-    return save()
-  }
-
-  const edit = (id: string, change: Edit) => {
-    project.value.edits = { ...project.value.edits, [id]: { ...project.value.edits[id], ...change } }
-    return save()
-  }
-
-  const setMusic = (music: Music | undefined) => {
-    project.value.music = music
-    return save()
-  }
-
-  const performBy = (performer: PerformerName) => {
-    project.value.performer = performer
-    return save()
-  }
-
-  const moodsNeeded = (character: string): Mood[] => clipsNeeded(moodsOf(project.value.entries, character))
+  /** What to say in a clip, and what its voice is like: as the script wants it, else as the program would. */
+  const briefOf = (character: string, mood: Mood) => briefFor(character, mood, project.value.notes.voices[character])
 
   return {
-    project, shelf, characters, segments, guesses, misread, silentCharacters, chosen,
-    save, open, openLatest, start, remove, analyse, editEntry, removeEntry, rename, fixMisread,
-    addSample, giveStockVoice, castWithStockVoices, removeSample, setCueSound, setTakes, pin, reject, setMood, pronounce, wish, edit, setMusic, performBy, moodsNeeded,
+    project, shelf, saving, characters, segments, guesses, misread, silentCharacters, chosen,
+    canUndo: computed(() => past.value.length > 0),
+    canRedo: computed(() => future.value.length > 0),
+    undo: () => travel(past, future),
+    redo: () => travel(future, past),
+    change, save, open, openLatest, restore, remove, retitle, analyse, begin, insert, split, carve, pauseAt, duplicate, editEntry, sayHere, removeEntry, moveEntry, shiftEntry, rename, fixMisread,
+    addSample, recast, castWithStockVoices, removeSample, setCueSound, setMusic, forgetMusicNotes, setTakes, pin, dropTake, dropTakes, reject, setMood, heard, wish, performBy, moodsUsed, briefOf,
   }
 })

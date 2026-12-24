@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it, vi } from 'vitest'
-import { chosenTakes, mixProject, newProject, type Project } from '@/application/project'
+import { chosenTakes, mixProject, newProject, voiceOf, type Project } from '@/application/project'
 import { EFFORTS, StoryProduction } from '@/application/produceStory'
 import { ClipPerformer, StudioPerformer } from '@/application/performers'
 import { StudioCasting } from '@/application/castVoices'
-import type { SpeechRequest, VoiceStudio } from '@/application/ports'
+import type { SpeechModel, SpeechRequest, VoiceStudio } from '@/application/ports'
 import { concat, seconds, type Samples } from '@/domain/audio/signal'
 import { sampleFor } from '@/domain/casting/casting'
 import { briefFor, readable } from '@/domain/casting/voiceBrief'
@@ -16,6 +16,7 @@ import { parseScript } from '@/domain/story/scriptParser'
 import { IndexedDbRepository } from '@/infrastructure/storage/indexedDbRepository'
 import { hiss, voice } from './sounds'
 
+const dictionary = [{ word: 'ببینم', use: '/bebinæm/' }, { word: 'بذار', use: 'بگذار' }]
 const sample = (character: string, mood: VoiceSample['mood']): VoiceSample => ({ id: `${character}-${mood}`, character, mood, source: 'recorded', audio: voice(4, 200) })
 const take = (seed: number, pitch: number, change: Partial<Take> = {}): Take => ({
   seed,
@@ -89,11 +90,11 @@ describe('producing a story', () => {
   const machine = (faulty: (request: SpeechRequest) => boolean) => {
     let heard = ''
     const speak = vi.fn(async (request: SpeechRequest): Promise<Samples> => {
-      heard = faulty(request) ? 'چیز دیگر' : request.text
+      heard = faulty(request) ? 'چیز دیگر' : request.text.replace(/<.*>/, 'ببینم')
       return voice(2, 200)
     })
     const encodeVoice = vi.fn(async (clip: Samples) => clip)
-    return { speak, encodeVoice, production: new StoryProduction(new ClipPerformer({ prepare: async () => {}, encodeVoice, speak }), { prepare: async () => {}, transcribe: async () => heard }) }
+    return { speak, encodeVoice, production: new StoryProduction(new ClipPerformer({ prepare: async () => {}, encodeVoice, speak }, () => dictionary), { prepare: async () => {}, transcribe: async () => heard }) }
   }
   const run = async (target: Project, production: StoryProduction, signal = new AbortController().signal) =>
     production.run(target, StoryProduction.remaining(target), EFFORTS.careful, { onSegment: () => {}, onTakes: (s, takes) => void (target.takes[s.id] = takes) }, signal)
@@ -116,6 +117,15 @@ describe('producing a story', () => {
     expect(StoryProduction.remaining(target).map((s) => s.speaker)).toEqual(['گرگ'])
   })
 
+  it('gives Pokka the sounds of a word, and still listens for the word itself', async () => {
+    const target = story()
+    const { production, speak } = machine(() => false)
+    await run(target, production)
+    const said = new Set(speak.mock.calls.map(([{ text }]) => text))
+    expect(said).toEqual(new Set(['آی پیرزن وایسا <en:b><fr:e><en:b><en:i><en:ː><en:n><en:æ><en:m> کجا می‌ری', 'بگذار برم خونه‌ی دخترم']))
+    expect(new ClipPerformer({} as SpeechModel, () => dictionary).wordsOf(segmentsOf(target.entries)[0]!)).toBe('آی پیرزن وایسا ببینم کجا می‌ری')
+  })
+
   it('stops when asked', async () => {
     const target = story()
     const stop = new AbortController()
@@ -132,14 +142,25 @@ describe('producing a story', () => {
     target.studioVoices = { گرگ: { id: 'w', description: '' }, پیرزن: { id: 'o', description: '' } }
     expect(StoryProduction.remaining(target)).toHaveLength(2)
     let said = ''
-    const act = vi.fn(async (_: string, { script }: { script: string }) => ((said = readable(script)), voice(2, 200)))
-    const studio = new StoryProduction(new StudioPerformer({ act } as unknown as VoiceStudio), { prepare: async () => {}, transcribe: async () => said })
+    const act = vi.fn(async (_: string, { script }: { script: string }) => ((said = readable(script).replace(/\/.*\//, 'ببینم')), voice(2, 200)))
+    const studio = new StoryProduction(new StudioPerformer({ act } as unknown as VoiceStudio, () => dictionary), { prepare: async () => {}, transcribe: async () => said })
     await studio.run(target, StoryProduction.remaining(target), EFFORTS.paid, { onSegment: () => {}, onTakes: (s, takes) => void (target.takes[s.id] = takes) }, new AbortController().signal)
     expect(act.mock.calls.map(([id]) => id)).toEqual(['w', 'o'])
     expect(StoryProduction.remaining(target)).toEqual([])
     expect([...chosenTakes(target).values()].map((t) => t.voiceId)).toEqual(['w', 'o'])
     target.performer = 'pokka'
     expect(StoryProduction.remaining(target)).toEqual([])
+  })
+
+  it('keeps a paid take when making another one fails', async () => {
+    const target = story()
+    target.performer = 'elevenlabs'
+    target.studioVoices = { گرگ: { id: 'w', description: '' }, پیرزن: { id: 'o', description: '' } }
+    const act = vi.fn().mockResolvedValueOnce(voice(2, 200)).mockRejectedValue(new Error('quota'))
+    const studio = new StoryProduction(new StudioPerformer({ act } as unknown as VoiceStudio, () => dictionary), { prepare: async () => {}, transcribe: async () => 'چیز دیگر' })
+    const onTakes = (s: { id: string }, takes: Take[]) => void (target.takes[s.id] = takes)
+    await expect(studio.run(target, StoryProduction.remaining(target), EFFORTS.paid, { onSegment: () => {}, onTakes }, new AbortController().signal)).rejects.toThrow('quota')
+    expect(Object.values(target.takes).map((takes) => takes.length)).toEqual([1])
   })
 
   it('is kept in the browser, takes included', async () => {
@@ -157,12 +178,41 @@ describe('producing a story', () => {
   })
 })
 
+it('a misread studio clip is kept when recording it again fails', async () => {
+  const act = vi.fn().mockResolvedValueOnce(voice(4, 200)).mockRejectedValue(new Error('quota'))
+  const casting = new StudioCasting({ act } as unknown as VoiceStudio, { prepare: async () => {}, transcribe: async () => 'چیز دیگر' })
+  expect(await casting.record('گرگ', 'angry', { id: 'v' }, briefFor('گرگ', 'angry'))).toMatchObject({ sample: { mood: 'angry' }, spares: [] })
+})
+
 it('a studio clip that is misread is recorded once more', async () => {
   const brief = briefFor('گرگ', 'angry')
   const act = vi.fn(async () => voice(4, 200))
   const heard = ['چیز دیگر', readable(brief.script)]
   const casting = new StudioCasting({ act } as unknown as VoiceStudio, { prepare: async () => {}, transcribe: async () => heard.shift()! })
-  const clip = await casting.record('گرگ', 'angry', { id: 'v', description: '' }, brief)
+  const { sample, spares } = await casting.record('گرگ', 'angry', { id: 'v' }, brief)
   expect(act).toHaveBeenCalledTimes(2)
-  expect(clip).toMatchObject({ character: 'گرگ', mood: 'angry', source: 'elevenlabs' })
+  expect(spares).toHaveLength(1)
+  expect(sample).toMatchObject({ character: 'گرگ', mood: 'angry', source: 'elevenlabs' })
+})
+
+describe('one character in several moods', () => {
+  const script = 'راوی: یکی بود.\nراوی (خوشحال): آخ جون!'
+  const told = () => {
+    const made = project(script, [sample('راوی', 'neutral'), sample('راوی', 'happy')])
+    const [calm, happy] = segmentsOf(made.entries)
+    made.takes = { [calm!.id]: [take(1, 90, { voiceId: 'راوی-neutral' })], [happy!.id]: [take(1, 99, { voiceId: 'راوی-happy' }), take(2, 92, { voiceId: 'راوی-happy', accuracy: 0.98 })] }
+    return { made, calm: calm!, happy: happy! }
+  }
+  it('takes of another mood are chosen to be near the calm voice', () => {
+    const { made, happy } = told()
+    expect(chosenTakes(made).get(happy.id)!.seed).toBe(2)
+  })
+  it('can say everything from the calm clip, and go back to the takes that are there', () => {
+    const { made, happy } = told()
+    made.tracks = { راوی: { steady: true } }
+    expect(voiceOf(made, happy)).toBe('راوی-neutral')
+    expect(chosenTakes(made).has(happy.id)).toBe(false)
+    made.tracks = {}
+    expect(chosenTakes(made).has(happy.id)).toBe(true)
+  })
 })

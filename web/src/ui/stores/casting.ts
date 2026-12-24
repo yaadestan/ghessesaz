@@ -1,32 +1,57 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
-import { studioCost, StudioCasting } from '@/application/castVoices'
+import { ref, shallowRef } from 'vue'
+import { clipsCost } from '@/application/castVoices'
 import type { VoicePreview } from '@/application/ports'
-import { briefFor, describeVoice } from '@/domain/casting/voiceBrief'
-import type { Mood } from '@/domain/story/mood'
-import { recognizer, voiceStudio } from '../services'
+import { auditionLines, auditionText, type AuditionLine } from '@/domain/casting/audition'
+import { MOODS, type Mood } from '@/domain/story/mood'
+import { confirmed } from '../ask'
+import { fa } from '../digits'
+import { recognizer, studioCasting, voiceStudio } from '../services'
+import { usePronunciation } from './pronunciation'
 import { useSettings } from './settings'
 import { useStory } from './story'
+import { useTroupe } from './troupe'
 
 /** Making reference clips with ElevenLabs. Every action here spends the user's credit, so each one starts from a button. */
+/** A voice that is offered, and what it says. */
+interface Offer extends VoicePreview {
+  lines: AuditionLine[]
+}
+
 export const useCasting = defineStore('casting', () => {
   const settings = useSettings()
   const story = useStory()
+  const troupe = useTroupe()
+  const pronunciation = usePronunciation()
   const busy = ref('')
   const error = ref('')
-  const previews = shallowRef<Record<string, VoicePreview[]>>({})
+  /** What the user should know after a voice was chosen. */
+  const note = ref('')
+  const previews = shallowRef<Record<string, Offer[]>>({})
   const descriptions = ref<Record<string, string>>({})
 
-  const casting = () => new StudioCasting(voiceStudio(settings.elevenLabsKey), recognizer())
-  const describe = (character: string) => descriptions.value[character] ?? story.project.studioVoices[character]?.description ?? describeVoice(character)
-  const missing = (character: string): Mood[] =>
-    story.moodsNeeded(character).filter((mood) => !story.project.samples.some((s) => s.character === character && s.mood === mood))
-  const cost = (character: string, moods = missing(character)) => studioCost(character, moods, character in story.project.studioVoices)
-  const costOfAll = computed(() => story.silentCharacters.reduce((sum, character) => sum + cost(character), 0))
+  const casting = () => studioCasting(settings.elevenLabsKey, pronunciation.own)
+  const describe = (character: string) => descriptions.value[character] ?? story.project.studioVoices[character]?.description ?? story.briefOf(character, 'neutral').description
+  /** What a new voice says: with every mood of the story its clips can be cut from it. */
+  const linesOf = (character: string, moods: readonly Mood[]) => auditionLines(moods, (mood) => story.briefOf(character, mood))
+  /** What a voice costs that only acts the story itself and needs no clips. */
+  const hiringCost = (character: string) => auditionText(linesOf(character, [])).length
+  /** Every mood that the character speaks with in the story and has no clip of its own for; a ready voice of the program does not count. */
+  const pending = (character: string): Mood[] =>
+    story.moodsUsed(character).filter((mood) => !story.project.samples.some((s) => s.character === character && s.mood === mood && s.source !== 'bundled'))
+  const clipCost = (character: string, moods: readonly Mood[]) => clipsCost(moods.map((mood) => story.briefOf(character, mood)))
+
+  /** The credit left in the ElevenLabs account; nothing when the key may not read it. */
+  const creditLeft = () => voiceStudio(settings.elevenLabsKey).usage().then(({ used, limit }) => limit - used, () => undefined)
+  /** Nothing is spent before the user has seen how much. */
+  async function agreed(question: string, cost: number, also = '', twice = true) {
+    const left = await creditLeft()
+    return confirmed(question, 'بساز', `حدود ${fa(cost)} کاراکتر از اعتبارت کم می‌شود${also}${left === undefined ? '' : `؛ الان ${fa(left)} کاراکتر داری`}.${twice ? ' تکه‌ای که اشتباه خوانده شود یک بار دیگر ساخته و حساب می‌شود.' : ''}`)
+  }
 
   async function attempt(what: string, work: () => Promise<void>) {
     busy.value = what
-    error.value = ''
+    error.value = note.value = ''
     try {
       await recognizer().prepare((_, size) => (busy.value = `آماده‌کردن تشخیص گفتار: ${size}`))
       busy.value = what
@@ -38,8 +63,11 @@ export const useCasting = defineStore('casting', () => {
     }
   }
 
-  async function design(character: string) {
-    previews.value = { ...previews.value, [character]: await casting().audition(describe(character)) }
+  async function design(character: string, moods: readonly Mood[]) {
+    const lines = linesOf(character, moods)
+    const offered = (await casting().audition(describe(character), lines)).map((preview) => ({ ...preview, lines }))
+    previews.value = { ...previews.value, [character]: offered }
+    await troupe.archivePreviews(character, offered)
   }
 
   async function hire(character: string, preview: VoicePreview) {
@@ -53,7 +81,8 @@ export const useCasting = defineStore('casting', () => {
   /** The first voice that is offered, for a character without one. */
   async function hireFirst(character: string) {
     if (story.project.studioVoices[character]) return
-    await design(character)
+    // Voices that were offered are paid for, also when keeping one failed.
+    if (!previews.value[character]?.length) await design(character, [])
     const first = previews.value[character]?.[0]
     if (!first) throw new Error(`ElevenLabs صدایی برای «${character}» نساخت`)
     await hire(character, first)
@@ -64,27 +93,35 @@ export const useCasting = defineStore('casting', () => {
     if (!voice) throw new Error(`برای «${character}» هنوز صدایی انتخاب نشده است`)
     for (const mood of moods) {
       busy.value = `ضبط صدای ${character}`
-      await story.addSample(await casting().record(character, mood, voice, briefFor(character, mood)))
+      const { sample, spares } = await casting().record(character, mood, voice, story.briefOf(character, mood))
+      await story.addSample(sample)
+      await troupe.archive(sample, spares)
     }
   }
 
+  const recordMoods = async (character: string, moods: readonly Mood[], question: string) => {
+    if (await agreed(question, clipCost(character, moods))) await attempt(`ضبط صدای ${character}`, () => record(character, moods))
+  }
+
   return {
-    busy, error, previews, descriptions, describe, missing, cost, costOfAll, hireFirst,
-    design: (character: string) => attempt(`ساخت سه صدا برای ${character}`, () => design(character)),
-    choose: (character: string, preview: VoicePreview) =>
-      attempt(`ضبط صدای ${character}`, async () => {
-        await hire(character, preview)
-        await record(character, missing(character))
+    busy, error, note, previews, descriptions, describe, pending, hiringCost, agreed, hireFirst,
+    async design(character: string) {
+      const moods = story.moodsUsed(character)
+      const cost = auditionText(linesOf(character, moods)).length
+      if (await agreed(`سه صدا برای «${character}» پیشنهاد شود؟`, cost, ' (یک بار، برای هر سه صدا با همهٔ لحن‌ها)', false)) await attempt(`ساخت سه صدا برای ${character}`, () => design(character, moods))
+    },
+    /** The clips are cut from what the voice said when it was offered, so choosing costs nothing more. */
+    choose: (character: string, offer: Offer) =>
+      attempt(`جدا کردن لحن‌های ${character}`, async () => {
+        const clips = await casting().clipsOf(character, offer.audio, offer.lines)
+        await hire(character, offer)
+        // Clips of the voice before this one would make the character change its voice with its mood.
+        await story.change({ samples: [...story.project.samples.filter((s) => s.character !== character || !['elevenlabs', 'bundled'].includes(s.source)), ...clips] })
+        for (const clip of clips) await troupe.archive(clip, [])
+        const left = pending(character)
+        note.value = left.length ? `${clips.length ? `${fa(clips.length)} لحن از همین صدا جدا شد. ` : ''}این‌ها خوب جدا نشدند: ${left.map((mood) => MOODS[mood]).join('، ')}. با دکمهٔ پایین ساخته می‌شوند.` : `هر ${fa(clips.length)} لحن از همین صدا جدا شد، بدون هزینهٔ بیشتر. گوش بده و هر کدام خوب نبود، همان را دوباره بساز.`
       }),
-    recordMood: (character: string, mood: Mood) => attempt(`ضبط صدای ${character}`, () => record(character, [mood])),
-    /** From nothing to clips for everyone, with the first voice that is offered. */
-    castEveryone: () =>
-      attempt('انتخاب صداها', async () => {
-        for (const character of [...story.silentCharacters]) {
-          busy.value = `ساخت صدا برای ${character}`
-          await hireFirst(character)
-          await record(character, missing(character))
-        }
-      }),
+    recordMood: (character: string, mood: Mood) => recordMoods(character, [mood], `نمونهٔ «${MOODS[mood]}» برای «${character}» ساخته شود؟`),
+    recordPending: (character: string) => recordMoods(character, pending(character), `${fa(pending(character).length)} لحن برای «${character}» ساخته شود؟`),
   }
 })

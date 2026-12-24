@@ -2,6 +2,9 @@ import { hisses, measureVoice, type VoiceTraits } from '../audio/acoustics'
 import { seconds, type Samples } from '../audio/signal'
 import { letters, similarity } from '../text/persian'
 
+/** In place of a voice, for a line that the user said and recorded. */
+export const OWN_VOICE = 'own'
+
 /** One generation of a segment and what was found out about it. */
 export interface Take {
   seed: number

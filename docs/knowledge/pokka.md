@@ -23,9 +23,12 @@ Model 1.0, q8 weights, 24 kHz. Findings come from listening tests of one play wi
 
 - It cannot say «شکمو» (use «پرخور») or «آهای» (use «آی»). New finds go into `domain/text/lexicon.ts`, after a listener approved the replacement.
 - Automatic vowel marks made it worse. Mark a word only when it is truly ambiguous.
+- A word alone often goes on babbling. Try a pronunciation inside its sentence, then cut the word out at the quietest points.
+- Of the vowel marks only «َ» is read as such; «ِ» comes out long as «ای» and «ُ» as «او». IPA between slashes works for a whole word.
 - Stretched letters («ترسوندییی») sound coy.
 - «!» makes a frightened line sound angry. Use «…» (`spokenText` does it).
 
 ## Mixing
 
 - One echo shared by all voices was tried and rejected. Matching tone and level is enough.
+- Every take gets what a studio does (`polish.ts`): no rumble, the tone of the character's calm clip within a few dB, and a 2:1 compression. It is measured, not yet judged by a listener; «پرداخت استودیویی» in the export dialog turns it off.

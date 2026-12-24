@@ -28,8 +28,8 @@ watch(question, async (asked) => {
 </template>
 
 <style scoped>
-dialog { inline-size: min(28rem, calc(100vw - 2rem)); padding: 1.5rem; border: 0; border-radius: 1rem; background: var(--sheet); color: var(--ink); }
-dialog::backdrop { background: rgb(59 15 58 / 0.6); }
+dialog { inline-size: min(28rem, calc(100vw - 2rem)); padding: 1.5rem; border: 0; border-radius: 1rem; background: var(--surface); color: var(--text); }
+dialog::backdrop { background: var(--veil); }
 dialog[open] { animation: arrive 0.25s cubic-bezier(0.2, 0, 0, 1); }
 @keyframes arrive { from { opacity: 0; translate: 0 1rem; } }
 form { display: grid; gap: 1rem; }

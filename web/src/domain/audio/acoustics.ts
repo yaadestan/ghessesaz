@@ -64,8 +64,8 @@ export function pitchTrack(sound: Samples): number[] {
   return track
 }
 
-/** Average spectrum of the speech in dB at `BANDS`, without its loudness. */
-export function toneColour(sound: Samples): number[] {
+/** Average spectrum of the speech in dB at some frequencies, without its loudness. */
+export function toneColour(sound: Samples, bands = BANDS): number[] {
   const frames: { power: Float64Array; energy: number }[] = []
   for (let at = 0; at + WINDOW <= sound.length; at += WINDOW / 2) {
     const re = Float64Array.from({ length: WINDOW }, (_, i) => sound[at + i]! * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / WINDOW)))
@@ -74,10 +74,10 @@ export function toneColour(sound: Samples): number[] {
     const power = Float64Array.from({ length: WINDOW / 2 }, (_, i) => re[i]! ** 2 + im[i]! ** 2)
     frames.push({ power, energy: power.reduce((a, b) => a + b, 0) })
   }
-  if (!frames.length) return BANDS.map(() => 0)
+  if (!frames.length) return bands.map(() => 0)
   const floor = percentile(frames.map((f) => f.energy), 0.95) / 100
   const speech = frames.filter((f) => f.energy >= floor)
-  const colour = BANDS.map((centre) => {
+  const colour = bands.map((centre) => {
     const from = Math.floor(((centre / 1.4) * WINDOW) / RATE)
     const to = Math.ceil((centre * 1.4 * WINDOW) / RATE)
     let sum = 0
@@ -99,7 +99,7 @@ export function measureVoice(sound: Samples): VoiceTraits {
   const parts = thirds(sound)
   const third = Math.ceil(track.length / 3)
   const pitches = [0, 1, 2].map((i) => track.slice(i * third, (i + 1) * third)).filter((part) => part.length > 4)
-  const colours = parts.map(toneColour)
+  const colours = parts.map((part) => toneColour(part))
   return {
     pitch: track.length > 8 ? median(track) : undefined,
     pitchDrift: range(pitches.map(median)),

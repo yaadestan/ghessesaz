@@ -12,9 +12,12 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .models import ModelStore
+from .sounds import LONGEST, Kind, SoundMaker
 from .speech import LATENT_SIZE, Speaker
 
 RATE = 24_000
+# Raised when the page needs something new of the engine; 2: phoneme tokens in Persian text, 3: sounds and music.
+API = 3
 MAX_CLIP = 30 * RATE
 Raw = Annotated[bytes, Body(media_type="application/octet-stream")]
 
@@ -32,7 +35,13 @@ def _raw(values: np.ndarray) -> Response:
     return Response(values.astype("<f4").tobytes(), media_type="application/octet-stream")
 
 
-def create_app(models: ModelStore, speaker: Speaker, page: Path | None = None) -> FastAPI:
+def create_app(
+    models: ModelStore,
+    speaker: Speaker,
+    page: Path | None = None,
+    sound_models: dict[Kind, ModelStore] | None = None,
+    maker: SoundMaker | None = None,
+) -> FastAPI:
     app = FastAPI(title="Ghessesaz engine")
     # Other sites must not reach the engine through a name that points to this computer.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
@@ -42,15 +51,19 @@ def create_app(models: ModelStore, speaker: Speaker, page: Path | None = None) -
         origin = request.headers.get("origin")
         if origin and origin.split("://")[-1].split(":")[0] not in ("127.0.0.1", "localhost"):
             return Response(status_code=403)
-        return await call_next(request)
+        response = await call_next(request)
+        # A new version of the program must not wait for the browser to forget the old page. Built files have new names.
+        if not request.url.path.startswith("/assets/"):
+            response.headers.setdefault("cache-control", "no-cache")
+        return response
 
-    def require_model() -> None:
-        if models.status.state != "ready":
+    def require(store: ModelStore) -> None:
+        if store.status.state != "ready":
             raise HTTPException(409, "the model is not downloaded yet")
 
     @app.get("/api/status")
     def status() -> dict:
-        return asdict(models.status)
+        return {"api": API, **asdict(models.status)}
 
     @app.post("/api/model", status_code=202)
     def download() -> dict:
@@ -59,7 +72,7 @@ def create_app(models: ModelStore, speaker: Speaker, page: Path | None = None) -
 
     @app.post("/api/voice")
     def voice(clip: Raw) -> Response:
-        require_model()
+        require(models)
         samples = _floats(clip)
         if len(samples) > MAX_CLIP:
             raise HTTPException(422, "the clip is longer than 30 seconds")
@@ -73,11 +86,36 @@ def create_app(models: ModelStore, speaker: Speaker, page: Path | None = None) -
         temperature: Annotated[float, Query(ge=0, le=1.5)] = 0.25,
         pause: Annotated[float, Query(ge=0, le=2)] = 0.11,
     ) -> Response:
-        require_model()
+        require(models)
         latents = _floats(voice)
         if len(latents) % LATENT_SIZE:
             raise HTTPException(422, "expected the voice as /api/voice returns it")
         return _raw(speaker.speak(text, latents.reshape(-1, LATENT_SIZE), seed, temperature, pause))
+
+    def sounds_of(kind: Kind) -> ModelStore:
+        if maker is None or sound_models is None:
+            raise HTTPException(404, "this engine makes no sounds")
+        return sound_models[kind]
+
+    @app.get("/api/sounds/{kind}")
+    def sound_status(kind: Kind) -> dict:
+        return asdict(sounds_of(kind).status)
+
+    @app.post("/api/sounds/{kind}/model", status_code=202)
+    def download_sounds(kind: Kind) -> dict:
+        store = sounds_of(kind)
+        store.download()
+        return asdict(store.status)
+
+    @app.post("/api/sounds/{kind}")
+    def sound(
+        kind: Kind,
+        prompt: Annotated[str, Query(min_length=1, max_length=1000)],
+        seconds: Annotated[float, Query(ge=0.5, le=LONGEST)],
+        seed: Annotated[int, Query(ge=0, lt=2**31)] = 1,
+    ) -> Response:
+        require(sounds_of(kind))
+        return _raw(maker.make(kind, prompt, seconds, seed))
 
     models.root.mkdir(parents=True, exist_ok=True)
     app.mount("/models", StaticFiles(directory=models.root))

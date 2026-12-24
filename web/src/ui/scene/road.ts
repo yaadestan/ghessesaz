@@ -9,6 +9,3 @@ const line = Array.from({ length: POINTS + 1 }, (_, i) => {
 
 export const ROAD_LINE = `M${line}`
 export const GROUND = `${ROAD_LINE} L0 100 L100 100 Z`
-
-/** Where the four steps stand along the road. */
-export const STOPS = [0.13, 0.38, 0.62, 0.87] as const

@@ -59,7 +59,7 @@ impl Speaker {
             if index > 0 {
                 sound.resize(sound.len() + (pause * RATE as f32) as usize, 0.0);
             }
-            let tokens = self.frontend.encode(LANGUAGE, chunk, None);
+            let tokens = self.tokens(chunk);
             let params = GenParams {
                 temp: temperature,
                 eos_threshold: defaults.eos_threshold,
@@ -83,5 +83,39 @@ impl Speaker {
             sound.extend_from_slice(&spoken);
         }
         Ok(sound)
+    }
+}
+
+impl Speaker {
+    /// Pokka reads phoneme tokens (`<en:k>`, `<fr:e>`) in English and French texts only. Here they may stand between Persian words.
+    fn tokens(&self, text: &str) -> Vec<u32> {
+        let mut tokens = Vec::new();
+        let add_words = |tokens: &mut Vec<u32>, words: &str| {
+            let encoded = self.frontend.encode(LANGUAGE, words, None);
+            // Every call starts with the token of the language, which belongs only at the beginning.
+            tokens.extend_from_slice(&encoded[usize::from(!tokens.is_empty())..]);
+        };
+        let mut rest = text;
+        while let Some((start, end, id)) = self.first_phoneme(rest) {
+            if start > 0 || tokens.is_empty() {
+                add_words(&mut tokens, &rest[..start]);
+            }
+            tokens.push(id);
+            rest = &rest[end..];
+        }
+        if !rest.is_empty() || tokens.is_empty() {
+            add_words(&mut tokens, rest);
+        }
+        tokens
+    }
+
+    /// Where the first phoneme token of the text starts and ends, and its number.
+    fn first_phoneme(&self, text: &str) -> Option<(usize, usize, u32)> {
+        text.match_indices('<').find_map(|(start, _)| {
+            let end = start + text[start..].find('>')? + 1;
+            let token = &text[start..end];
+            let is_phoneme = token.starts_with("<en:") || token.starts_with("<fr:");
+            Some((start, end, self.frontend.tokenizer.token_to_id(token).filter(|_| is_phoneme)?))
+        })
     }
 }

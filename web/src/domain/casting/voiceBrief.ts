@@ -1,4 +1,5 @@
 import type { Mood } from '../story/mood'
+import type { VoiceNote } from '../story/notes'
 import { NARRATOR } from '../story/story'
 
 /** Everything needed to make a reference clip, by a voice generator or by a person with a microphone. */
@@ -15,31 +16,50 @@ export interface Direction {
   stability: number
 }
 
-const TYPES: [RegExp, string][] = [
-  [/پیرزن|مادربزرگ|ننه|بی‌?بی|خاله پیر/u, 'An Iranian woman in her seventies. Clear, warm, slightly thin aged voice'],
-  [/پیرمرد|پدربزرگ|بابابزرگ/u, 'An Iranian man in his seventies. Warm, slightly hoarse, unhurried aged voice'],
-  [/گرگ|خرس|دیو|غول/u, "An Iranian man playing a big creature in a children's play. Deep, rough, gravelly voice, a little silly, not horror"],
-  [/شیر|پادشاه|شاه/u, "An Iranian man playing a proud king in a children's play. Deep, full, self-important voice, a little funny"],
-  [/پلنگ|روباه|ملکه|پری/u, "An Iranian woman playing a vain, clever character in a children's play. Smooth, elegant, playful voice"],
-  [/دختر|خرگوش|موش|گنجشک|جوجه|مورچه/u, "An Iranian woman playing a small, lively character in a children's play. Light, bright, youthful adult voice"],
-  [/پسر|سنجاب/u, "An Iranian woman playing a little boy in a children's play. Bright, energetic voice"],
-  [/مادر|مامان|خاله|عمه|خانم/u, 'An Iranian woman in her thirties. Warm, kind, natural voice'],
-  [/پدر|بابا|عمو|دایی|آقا/u, 'An Iranian man in his forties. Warm, friendly, natural voice'],
+/**
+ * As ElevenLabs advises for its designer: who, then persona and emotion, then timbre and pace; only what is wanted, never what is not.
+ * Always adult actors: descriptions of a child's voice are refused.
+ */
+interface Type {
+  who: string
+  persona: string
+  emotion: string
+  sound: string
+}
+const TYPES: [RegExp, Type][] = [
+  [/پیرزن|مادربزرگ|ننه|بی‌?بی|خاله پیر/u, { who: 'Female, in her seventies', persona: 'loving grandmother', emotion: 'warm, playful, caring', sound: 'Clear, slightly thin aged voice. Unhurried pace' }],
+  [/پیرمرد|پدربزرگ|بابابزرگ/u, { who: 'Male, in his seventies', persona: 'kind grandfather', emotion: 'warm, calm, amused', sound: 'Slightly hoarse aged voice. Unhurried pace' }],
+  [/گرگ|خرس|دیو|غول/u, { who: 'Male, in his fifties', persona: 'big creature in an animated film', emotion: 'greedy, grumpy, a little silly', sound: 'Very deep, rough, gravelly voice. Slow and heavy pace' }],
+  [/شیر|پادشاه|شاه/u, { who: 'Male, in his fifties', persona: 'proud king in an animated film', emotion: 'self-important, grand, a little funny', sound: 'Deep, full, resonant voice. Slow, measured pace' }],
+  [/پلنگ|روباه|ملکه|پری/u, { who: 'Female, in her thirties', persona: 'clever, vain character in an animated film', emotion: 'charming, sly, playful', sound: 'Smooth, elegant voice. Relaxed, teasing pace' }],
+  [/ربات|روبات/u, { who: 'Male, in his twenties', persona: 'small friendly robot in an animated film', emotion: 'curious, cheerful, naive', sound: 'Light, crisp, slightly metallic voice with precise, even syllables. Steady pace' }],
+  [/دختر|خرگوش|موش|گنجشک|جوجه|مورچه/u, { who: 'Female, in her twenties', persona: 'animation actress as a small lively character', emotion: 'cheerful, curious, sweet', sound: 'Light, bright, high adult voice. Lively pace' }],
+  [/پسر|سنجاب/u, { who: 'Female, in her twenties', persona: 'animation actress as a cheeky lively character', emotion: 'energetic, cheeky, brave', sound: 'Bright, slightly raspy, high adult voice. Quick pace' }],
+  [/مادر|مامان|خاله|عمه|خانم/u, { who: 'Female, in her thirties', persona: 'caring mother', emotion: 'warm, kind, patient', sound: 'Soft, full, natural voice. Easy pace' }],
+  [/پدر|بابا|عمو|دایی|آقا/u, { who: 'Male, in his forties', persona: 'friendly father', emotion: 'warm, kind, amused', sound: 'Rounded, natural baritone voice. Easy pace' }],
 ]
-const ROOM =
-  'Speaking natural, casual Tehrani Persian. Not breathy, not whispery. Close microphone, dry studio recording, no reverb, no music, no background noise.'
+const STORYTELLER: Type = { who: 'Female, in her thirties', persona: 'storyteller of a radio show for families', emotion: 'warm, inviting, gently playful', sound: 'Clear, full, close voice. Unhurried pace with natural pauses' }
+const ANYBODY: Type = { who: 'Adult', persona: 'friendly character in an animated film', emotion: 'warm, lively', sound: 'Clear, distinctive voice. Natural pace' }
+
+const YOUNG = /child-?like|childish|\b(?:child|girl|boy|kid|toddler|baby|infant|teen(?:age[dr]?)?)\b|\b(?:1?[1-9]|10|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven)teen)[-\s]+years?[-\s]+old|کودک|بچه|دختر\s?بچه|پسر\s?بچه/giu
+/** The words for which the voice maker refuses a description. «A story for children» is fine: it is about the listeners. */
+export const refusedWords = (description: string): string[] => [...new Set(description.match(YOUNG) ?? [])].filter((word) => !/^1[89]\D/u.test(word))
+
+const NATIVE = 'Native Persian (Farsi), casual Tehrani speech.'
+const RECORDING = 'Studio-quality recording, close and clean.'
 
 /**
  * One line of about four seconds for each mood. The clip's acting is what the story will sound like, and these were chosen by ear:
  * no trembling, breathing or shouting tags for fear, which came out seductive or angry. See docs/knowledge/voices.md.
+ * The tags carry the mood. Less stability would make it stronger, but the character would come out as somebody else.
  */
 const SCRIPTS: Record<Mood, { script: string; stability: number }> = {
   neutral: { script: '[warmly] بیا بشین، برات یه چایی تازه دم ریختم. امروز هوا خیلی خوبه.', stability: 0.5 },
-  happy: { script: '[happy] وای چه روز قشنگی! خیلی خوشحالم که اومدی، بیا با هم بریم تو باغچه!', stability: 0.4 },
-  excited: { script: '[excited] بچه‌ها، بیاین ببینین چی پیدا کردم! باورتون نمی‌شه، بدوین بیاین!', stability: 0.35 },
-  sad: { script: '[sad] دلم خیلی براش تنگ شده… کاش اون روز نمی‌رفت… خونه بدون اون خیلی ساکته…', stability: 0.45 },
-  afraid: { script: '[scared] [nervous] وای… اون چی بود؟ من که کاری نکردم… بیا زودتر بریم خونه…', stability: 0.4 },
-  angry: { script: '[furious] [shouting] وایسا ببینم! مگه با تو نیستم؟ گفتم تکون نخور!', stability: 0.3 },
+  happy: { script: '[happy] وای چه روز قشنگی! خیلی خوشحالم که اومدی، بیا با هم بریم تو باغچه!', stability: 0.5 },
+  excited: { script: '[excited] بچه‌ها، بیاین ببینین چی پیدا کردم! باورتون نمی‌شه، بدوین بیاین!', stability: 0.45 },
+  sad: { script: '[sad] دلم خیلی براش تنگ شده… کاش اون روز نمی‌رفت… خونه بدون اون خیلی ساکته…', stability: 0.5 },
+  afraid: { script: '[scared] [nervous] وای… اون چی بود؟ من که کاری نکردم… بیا زودتر بریم خونه…', stability: 0.5 },
+  angry: { script: '[furious] [shouting] وایسا ببینم! مگه با تو نیستم؟ گفتم تکون نخور!', stability: 0.4 },
   soft: { script: '[softly] [slowly] حالا چشم‌هاتو آروم ببند… همه جا ساکته… ماه هم داره می‌خوابه…', stability: 0.5 },
 }
 const NARRATION: Record<'neutral', { script: string; stability: number }> = {
@@ -47,26 +67,33 @@ const NARRATION: Record<'neutral', { script: string; stability: number }> = {
 }
 
 export function describeVoice(character: string): string {
-  if (character === NARRATOR) return `An Iranian storyteller telling a bedtime story to children. Warm, clear, unhurried voice. ${ROOM}`
-  const type = TYPES.find(([name]) => name.test(character))?.[1] ?? "An Iranian adult playing a friendly character in a children's play. Clear, distinctive voice"
-  return `${type}. ${ROOM}`
+  const { who, persona, emotion, sound } = character === NARRATOR ? STORYTELLER : (TYPES.find(([name]) => name.test(character))?.[1] ?? ANYBODY)
+  return `${NATIVE} ${who}. ${RECORDING} Persona: ${persona}. Emotion: ${emotion}. ${sound}.`
 }
 
-export function briefFor(character: string, mood: Mood): VoiceBrief {
-  const line = character === NARRATOR && mood === 'neutral' ? NARRATION.neutral : SCRIPTS[mood]
-  return { description: describeVoice(character), ...line }
+/** The script's own notes come before the program's guesses. */
+export function briefFor(character: string, mood: Mood, note?: VoiceNote): VoiceBrief {
+  const line = note?.lines[mood] ? directed(note.lines[mood], mood) : character === NARRATOR && mood === 'neutral' ? NARRATION.neutral : SCRIPTS[mood]
+  return { description: note?.description ? `${NATIVE} ${note.description.replace(/[.\s]+$/u, '')}. ${RECORDING}` : describeVoice(character), ...line }
 }
 
-/** A line of the story with the delivery that its mood's clip has, and what the user wants besides. */
+/** A line of the story with the delivery that its mood's clip has, unless it starts with a tag of its own, and what the user wants besides. */
 export function directed(text: string, mood: Mood, wish = ''): Direction {
   const { script, stability } = SCRIPTS[mood]
   const tags = /^(?:\[[^\]]*\]\s*)*/.exec(script)![0]
   const asked = wish.replace(/[[\]]/g, '').trim()
-  return { script: `${mood === 'neutral' ? '' : tags}${asked && `[${asked}] `}${text}`, stability }
+  return { script: `${mood === 'neutral' || text.startsWith('[') ? '' : tags}${asked && `[${asked}] `}${text}`, stability }
 }
 
 /** The script as a person should read it aloud: without the tags. */
 export const readable = (script: string) => script.replace(/\[[^\]]*\]\s*/g, '').trim()
 
-/** Voice designers want at least 100 characters to judge a voice by; two calm lines and a lively one show its range. */
-export const auditionText = () => (['neutral', 'soft', 'happy'] as const).map((mood) => readable(SCRIPTS[mood].script)).join(' ')
+/** Calm lines that a voice reads when more of it must be heard than its clip has: about half a minute. */
+export const READING: readonly string[] = [
+  readable(NARRATION.neutral.script),
+  readable(SCRIPTS.neutral.script),
+  'صبح که شد، آفتاب از پنجره تابید تو. پرنده‌ها روی درخت حیاط آواز می‌خوندن.',
+  'مادر نون تازه خریده بود. همه دور سفره نشستن و با هم صبحونه خوردن.',
+  'بعد راه افتادن سمت باغ. کنار رودخونه پر از گل‌های زرد و سفید بود.',
+  'شب، وقتی همه خواب بودن، ماه آروم آروم از پشت کوه بالا اومد.',
+]

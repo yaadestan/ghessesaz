@@ -13,3 +13,11 @@
 | A `Performer` speaks the story: Pokka with clips, or ElevenLabs with its own voices | Listening, choosing and mixing are shared. Takes of both are kept, so the user can compare and go back. |
 | Complaints are buttons, not free text, for Pokka | It takes no instructions. Each button maps to a measured property (length, pitch) or to a new spelling or mood. Only ElevenLabs gets the user's own words. |
 | ElevenLabs is optional and called from the page | No server holds the key. |
+| A new pronunciation holds for one place unless the user says otherwise | «تور» and «تورِ» stand in one sentence. |
+| Drawing out a word changes the sound, not the text | Pokka has no such control, and stretched letters sound coy. |
+| Simple music and effects are made by code | They work offline on every device and are free of licences. Generated music of a model sounds better, but costs money or a large download. |
+| The loudspeaker is woken before a sound | Wireless ones sleep when it is quiet and swallow the first half second. |
+| An overlap is kept on the line, not in the `Edit` of its segment | An edit is keyed by the segment's text, so new words would lose it. It is said as «jumps in by so many seconds» or «together», so it stays right when a line is made again. |
+| Seconds of an overlap count from where the earlier voice falls silent | Takes end with a little silence; counted from the end of the file, a short overlap would not be heard. |
+| Where voices meet, the sounds themselves are shaped in the timeline | The interrupted voice gives way by 6 dB, and a limiter keeps the sum under -2 dB, so the player, every file and the exported tracks are the same without clipping. |
+| M4B chapters are written by the program into what `mediabunny` makes | It writes no chapters. Players read either a chapter text track or Nero's `chpl` list, so both are written. |

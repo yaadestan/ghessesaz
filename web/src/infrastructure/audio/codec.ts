@@ -1,8 +1,17 @@
 import { Mp3Encoder } from '@breezystack/lamejs'
 import { RATE, type Samples } from '@/domain/audio/signal'
 
-export const toInt16 = (sound: Samples): Int16Array<ArrayBuffer> => Int16Array.from(sound, (x) => Math.round(Math.max(-1, Math.min(1, x)) * 32767))
-export const fromInt16 = (sound: Int16Array): Samples => Float32Array.from(sound, (x) => x / 32767)
+// Plain loops: `Int16Array.from` with a function is a hundred times slower.
+export function toInt16(sound: Samples): Int16Array<ArrayBuffer> {
+  const result = new Int16Array(sound.length)
+  for (let i = 0; i < sound.length; i++) result[i] = Math.round(Math.max(-1, Math.min(1, sound[i]!)) * 32767)
+  return result
+}
+export function fromInt16(sound: Int16Array): Samples {
+  const result = new Float32Array(sound.length)
+  for (let i = 0; i < sound.length; i++) result[i] = sound[i]! / 32767
+  return result
+}
 
 /** Any file the browser can play, as 24 kHz mono. */
 export async function decode(file: ArrayBuffer): Promise<Samples> {
@@ -30,12 +39,15 @@ export function wav(sound: Samples): Blob {
   return new Blob([header, data], { type: 'audio/wav' })
 }
 
-export function mp3(sound: Samples, kilobits = 96): Blob {
+export function mp3(sound: Samples, onShare: (share: number) => void = () => {}, kilobits = 96): Blob {
   const encoder = new Mp3Encoder(1, RATE, kilobits)
   const data = toInt16(sound)
   const parts: BlobPart[] = []
   const size = 1152 * 20
-  for (let i = 0; i < data.length; i += size) parts.push(new Uint8Array(encoder.encodeBuffer(data.subarray(i, i + size))))
+  for (let i = 0; i < data.length; i += size) {
+    parts.push(new Uint8Array(encoder.encodeBuffer(data.subarray(i, i + size))))
+    onShare(i / data.length)
+  }
   parts.push(new Uint8Array(encoder.flush()))
   return new Blob(parts, { type: 'audio/mpeg' })
 }

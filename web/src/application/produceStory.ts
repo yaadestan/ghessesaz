@@ -1,9 +1,9 @@
-import { trim } from '@/domain/audio/signal'
+import { trim, type Samples } from '@/domain/audio/signal'
 import { segmentsOf, type Segment } from '@/domain/production/segment'
-import { assess, flaws, isSound, type Take } from '@/domain/production/take'
+import { assess as assessHere, flaws, isSound, type Take } from '@/domain/production/take'
 import type { Performer } from './performers'
-import type { Recognizer } from './ports'
-import { validTakes, voiceOf, voicesOf, wordsOf, type Project } from './project'
+import type { Assess, Recognizer } from './ports'
+import { validTakes, voiceOf, voicesOf, type Project } from './project'
 
 /** How many sound takes are wanted of a segment, and how many failed ones are accepted before giving up on it. */
 export interface Effort {
@@ -30,6 +30,7 @@ export class StoryProduction {
   constructor(
     private readonly performer: Performer,
     private readonly recognizer: Recognizer,
+    private readonly assess: Assess = async (...take) => assessHere(...take),
   ) {}
 
   /** Segments that still need takes; a story can be stopped and continued. */
@@ -43,25 +44,37 @@ export class StoryProduction {
       const voiceId = voiceOf(project, segment)
       if (!voiceId) continue
       hooks.onSegment(segment)
-      const made = await this.newTakes(project, segment, voiceId, effort, signal)
-      if (!signal.aborted || made.filter(isSound).length >= effort.wanted) await hooks.onTakes(segment, this.keep(project, segment, made))
+      const made: Take[] = []
+      try {
+        await this.newTakes(project, segment, voiceId, effort, signal, made)
+      } finally {
+        // Neither a stop nor a failure may lose what is made, which can have cost credit.
+        if (made.length && (!signal.aborted || made.length >= effort.wanted)) await hooks.onTakes(segment, this.keep(project, segment, made))
+      }
     }
   }
 
-  private async newTakes(project: Project, segment: Segment, voiceId: string, { wanted, spare }: Effort, signal: AbortSignal): Promise<Take[]> {
-    const text = wordsOf(project, segment)
+  /** Fills `made`. The next take is performed while the last one is being listened to, unless enough of them may be sound. */
+  private async newTakes(project: Project, segment: Segment, voiceId: string, { wanted, spare }: Effort, signal: AbortSignal, made: Take[]): Promise<void> {
+    const text = this.performer.wordsOf(segment)
     const firstSeed = Math.max(0, ...(project.takes[segment.id] ?? []).map((take) => take.seed)) + 1
-    const made: Take[] = []
-    for (let i = 0; i < wanted + spare && made.filter(isSound).length < wanted && !signal.aborted; i++) {
-      const audio = trim(await this.performer.perform(project, segment, firstSeed + i))
-      made.push(assess(text, audio, await this.recognizer.transcribe(audio), firstSeed + i, voiceId))
+    const heard: Promise<Take>[] = []
+    const listen = async (audio: Samples, seed: number) => this.assess(text, audio, await this.recognizer.transcribe(audio), seed, voiceId)
+    for (let i = 0; i < wanted + spare && !signal.aborted; ) {
+      if (made.filter(isSound).length + heard.length < wanted) {
+        const seed = firstSeed + i++
+        const take = listen(trim(await this.performer.perform(project, segment, seed)), seed)
+        take.catch(() => {}) // it is reported where it is awaited
+        heard.push(take)
+      } else if (heard.length) made.push(await heard.shift()!)
+      else break
     }
-    return made
+    for (const take of heard) made.push(await take)
   }
 
-  /** The best of the new takes, the earlier ones of this voice, and those of the other performer, which the user may return to. */
+  /** The best of the new takes, and the earlier ones of every voice that the character still has, which the user may return to. */
   private keep(project: Project, segment: Segment, made: readonly Take[]): Take[] {
-    const voices = voicesOf(project, segment)
+    const voices = voicesOf(project, segment.speaker)
     const earlier = (project.takes[segment.id] ?? []).filter((take) => voices.includes(take.voiceId))
     return [...earlier, ...made.toSorted((a, b) => flaws(a) - flaws(b)).slice(0, KEPT)]
   }

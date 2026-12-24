@@ -24,6 +24,3 @@ export function sampleFor(samples: readonly VoiceSample[], character: string, mo
 
 export const uncast = (samples: readonly VoiceSample[], characters: readonly string[]) =>
   characters.filter((name) => !samples.some((sample) => sample.character === name))
-
-/** The clips worth making for a character: always a calm one, and one for each mood that cannot borrow it. */
-export const clipsNeeded = (moods: readonly Mood[]): Mood[] => ['neutral', ...moods.filter((mood) => mood !== 'neutral' && CLOSEST[mood][0] !== 'neutral')]

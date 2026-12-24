@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -12,8 +13,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from .sounds import Kind
+
 ROOT = Path(__file__).resolve().parents[2]
-MODELS = Path(os.environ.get("GHESSESAZ_MODELS", ROOT / "models"))
+
+
+def models_folder() -> Path:
+    """In the project, or for the packaged program in the user's own folder, so that a new version finds the models again."""
+    if chosen := os.environ.get("GHESSESAZ_MODELS"):
+        return Path(chosen)
+    return Path.home() / ".ghessesaz" / "models" if getattr(sys, "frozen", False) else ROOT / "models"
+
+
+MODELS = models_folder()
 
 _POKKA = "https://huggingface.co/bgub/pokka/resolve/main/pokka-q8"
 _TINYASR = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models"
@@ -30,6 +42,21 @@ FILES = {
     "pokka/model.safetensors": f"{_POKKA}/model.safetensors",
 }
 TOTAL_BYTES = 525_000_000  # about; for the progress bar
+
+_STABLE_AUDIO = "https://huggingface.co/stabilityai/stable-audio-3-optimized/resolve/30cb2644da54bfa63275d1bc7f1fa67fc718680f"
+_STABLE_AUDIO_CODE = "https://raw.githubusercontent.com/Stability-AI/stable-audio-3/4007b6f2987bcb760626c2b4ae3e3541753984e9"
+_BOTH_SOUNDS = {
+    "stable-audio/LICENSE.md": f"{_STABLE_AUDIO}/LICENSE.md",
+    "stable-audio/LICENSE_GEMMA.md": f"{_STABLE_AUDIO}/LICENSE_GEMMA.md",
+    "stable-audio/tokenizer.model": f"{_STABLE_AUDIO_CODE}/optimized/tflite/models/tokenizer.model",
+    "stable-audio/decoder.tflite": f"{_STABLE_AUDIO}/tflite/same-s/dec_w8a8.tflite",
+    "stable-audio/reader.tflite": f"{_STABLE_AUDIO}/tflite/t5gemma/encoder_fp16.tflite",
+}
+SOUND_FILES: dict[Kind, dict[str, str]] = {
+    "effect": {**_BOTH_SOUNDS, "stable-audio/effect.tflite": f"{_STABLE_AUDIO}/tflite/sa3-sm-sfx/dit_w8a8.tflite"},
+    "music": {**_BOTH_SOUNDS, "stable-audio/music.tflite": f"{_STABLE_AUDIO}/tflite/sa3-sm-music/dit_w8a8.tflite"},
+}
+SOUND_BYTES = 1_202_000_000
 ATTEMPTS = 20
 
 State = Literal["missing", "downloading", "ready", "failed"]
@@ -76,9 +103,14 @@ def fetch(url: str, target: Path, on_bytes: Callable[[int], None]) -> None:
 
 
 class ModelStore:
-    def __init__(self, root: Path = MODELS, files: dict[str, str] = FILES):
+    """The files of one model. Two models may share some: what one has downloaded is there for the other."""
+
+    _downloading = threading.Lock()  # one model after the other, so that a shared file is not written twice at once
+
+    def __init__(self, root: Path = MODELS, files: dict[str, str] = FILES, size: int = TOTAL_BYTES):
         self.root = root
         self.files = files
+        self._size = size
         self._status = Status("ready" if not self._missing() else "missing")
         self._lock = threading.Lock()
 
@@ -98,14 +130,15 @@ class ModelStore:
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self) -> None:
-        done = sum((self.root / name).stat().st_size for name in self.files if (self.root / name).exists())
         try:
-            for name in self._missing():
-                fetch(self.files[name], self.root / name, lambda size, base=done: self._report(base + size))
-                done += (self.root / name).stat().st_size
+            with self._downloading:
+                done = sum((self.root / name).stat().st_size for name in self.files if (self.root / name).exists())
+                for name in self._missing():
+                    fetch(self.files[name], self.root / name, lambda size, base=done: self._report(base + size))
+                    done += (self.root / name).stat().st_size
             self._status = Status("ready", 1)
         except OSError as error:
             self._status = Status("failed", self._status.progress, str(error))
 
     def _report(self, size: int) -> None:
-        self._status.progress = min(0.99, size / TOTAL_BYTES)
+        self._status.progress = min(0.99, size / self._size)

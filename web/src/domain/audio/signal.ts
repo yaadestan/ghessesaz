@@ -27,6 +27,17 @@ export function percentile(values: readonly number[], share: number): number {
 
 export const median = (values: readonly number[]) => percentile(values, 0.5)
 
+/** Turns as complex numbers for every size of the FFT: worked out once. */
+const twiddles = new Map<number, { re: Float64Array; im: Float64Array }>()
+function twiddlesFor(size: number) {
+  const known = twiddles.get(size)
+  if (known) return known
+  const turn = (i: number) => (2 * Math.PI * i) / size
+  const made = { re: Float64Array.from({ length: size / 2 }, (_, i) => Math.cos(turn(i))), im: Float64Array.from({ length: size / 2 }, (_, i) => -Math.sin(turn(i))) }
+  twiddles.set(size, made)
+  return made
+}
+
 /** In-place radix-2 FFT; the length must be a power of two. */
 export function fft(re: Float64Array, im: Float64Array): void {
   const n = re.length
@@ -41,23 +52,33 @@ export function fft(re: Float64Array, im: Float64Array): void {
   }
   for (let size = 2; size <= n; size *= 2) {
     const half = size / 2
-    const stepRe = Math.cos((2 * Math.PI) / size)
-    const stepIm = -Math.sin((2 * Math.PI) / size)
+    const turns = twiddlesFor(size)
     for (let start = 0; start < n; start += size) {
-      let wRe = 1
-      let wIm = 0
-      for (let a = start; a < start + half; a++) {
+      for (let i = 0; i < half; i++) {
+        const a = start + i
         const b = a + half
+        const wRe = turns.re[i]!
+        const wIm = turns.im[i]!
         const xRe = re[b]! * wRe - im[b]! * wIm
         const xIm = re[b]! * wIm + im[b]! * wRe
         re[b] = re[a]! - xRe
         im[b] = im[a]! - xIm
         re[a]! += xRe
         im[a]! += xIm
-        ;[wRe, wIm] = [wRe * stepRe - wIm * stepIm, wRe * stepIm + wIm * stepRe]
       }
     }
   }
+}
+
+/** The quietest moment around a time, in seconds: where one word ends and the next begins. */
+export function quietest(sound: Samples, around: number, reach: number): number {
+  const block = RATE / 200
+  const from = Math.max(0, Math.round(((around - reach) * RATE) / block))
+  const to = Math.min(Math.floor(sound.length / block), Math.round(((around + reach) * RATE) / block))
+  let best = Math.min(Math.max(from, Math.round((around * RATE) / block)), Math.max(from, to - 1))
+  const power = (i: number) => meanSquare(sound, Math.max(0, (i - 1) * block), Math.min(sound.length, (i + 2) * block))
+  for (let i = from; i < to; i++) if (power(i) < power(best)) best = i
+  return ((best + 0.5) * block) / RATE
 }
 
 /** Cuts the silence at both ends, leaving a breath before and after. */

@@ -1,4 +1,5 @@
 import { concat, silence, type Samples } from '@/domain/audio/signal'
+import type { HeardWord } from '@/domain/text/passage'
 import { gunzip, loadAsset } from '../assets'
 import { serve } from '../workerRpc'
 import { to16k } from './resample'
@@ -18,6 +19,7 @@ interface TinyAsr {
 
 const ERROR_SIZE = 512
 const LANGUAGE = 'fa'
+const LEAD = 0.3 // seconds of silence that help it to catch the first word
 let ready: Promise<{ api: TinyAsr; models: number }> | undefined
 
 const bytesAt = (api: TinyAsr) => new Uint8Array(api.memory.buffer)
@@ -63,17 +65,17 @@ serve({
     return ready.then(() => undefined)
   },
 
-  async transcribe(_, sound: Samples) {
+  async words(_, sound: Samples): Promise<HeardWord[]> {
     if (!ready) throw new Error('TinyASR is not loaded')
     const { api, models } = await ready
-    const pcm = to16k(concat([silence(0.3), sound, silence(0.5)]))
+    const pcm = to16k(concat([silence(LEAD), sound, silence(0.5)]))
     const file = lend(api, new TextEncoder().encode(`${LANGUAGE}\0`), (language) => checked(api, (e) => api.tinyasr_file_new(models, language, 0, e, ERROR_SIZE)))
     try {
       lend(api, new Uint8Array(pcm.buffer), (pointer) => api.tinyasr_file_push(file, pointer, pcm.length))
       api.tinyasr_file_finish(file)
-      const words: { text: string }[] = []
+      const words: HeardWord[] = []
       for (let piece = api.tinyasr_file_next(file); piece; piece = api.tinyasr_file_next(file)) words.push(...JSON.parse(textAt(api, piece)))
-      return words.map((word) => word.text.trim()).join(' ')
+      return words.map(({ text, start, end }) => ({ text: text.trim(), start: Math.max(0, start - LEAD), end: end - LEAD }))
     } finally {
       api.tinyasr_file_free(file)
     }

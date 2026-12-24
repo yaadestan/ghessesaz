@@ -1,0 +1,208 @@
+[
+  {
+    "file": "rain.mp3",
+    "kind": "ambience",
+    "name": "باران",
+    "tags": [
+      "باران",
+      "آرام"
+    ],
+    "seconds": 30,
+    "credit": {
+      "title": "Rain (1)",
+      "creator": "ezwa",
+      "licence": "Public domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Rain_(1).ogg"
+    }
+  },
+  {
+    "file": "thunder.mp3",
+    "kind": "ambience",
+    "name": "باران و رعد",
+    "tags": [
+      "رعد و برق",
+      "باران"
+    ],
+    "seconds": 18.9,
+    "credit": {
+      "title": "Rain and thunder",
+      "creator": "Caesar",
+      "licence": "Public domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Rain_and_thunder.ogg"
+    }
+  },
+  {
+    "file": "stream.mp3",
+    "kind": "ambience",
+    "name": "جوی آب",
+    "tags": [
+      "رودخانه",
+      "جنگل"
+    ],
+    "seconds": 20.7,
+    "credit": {
+      "title": "Hemlock stream",
+      "creator": "Dirtslayer",
+      "licence": "Public domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Hemlock_stream.ogg"
+    }
+  },
+  {
+    "file": "birds.mp3",
+    "kind": "ambience",
+    "name": "پرنده‌های باغ",
+    "tags": [
+      "پرنده",
+      "صبح"
+    ],
+    "seconds": 30,
+    "credit": {
+      "title": "Birds singing in garden",
+      "creator": "ezwa",
+      "licence": "Public domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Birds_singing_in_garden.ogg"
+    }
+  },
+  {
+    "file": "howl.mp3",
+    "kind": "effect",
+    "name": "زوزهٔ گرگ، با صدای آدم",
+    "tags": [
+      "گرگ"
+    ],
+    "seconds": 8,
+    "credit": {
+      "title": "Man howls like wolf",
+      "creator": "stilgar",
+      "licence": "Public domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Man_howls_like_wolf.ogg"
+    }
+  },
+  {
+    "file": "knock.mp3",
+    "kind": "effect",
+    "name": "در زدن",
+    "tags": [
+      "در زدن",
+      "خانه"
+    ],
+    "seconds": 2.4,
+    "credit": {
+      "title": "Knock on door",
+      "creator": "Asud12",
+      "licence": "CC0",
+      "page": "https://commons.wikimedia.org/wiki/File:Knock_on_door.wav"
+    }
+  },
+  {
+    "file": "bell.mp3",
+    "kind": "effect",
+    "name": "زنگ دوچرخه",
+    "tags": [
+      "زنگ"
+    ],
+    "seconds": 3,
+    "credit": {
+      "title": "Bell-ring",
+      "creator": "qubodup",
+      "licence": "CC0",
+      "page": "https://commons.wikimedia.org/wiki/File:Bell-ring.flac"
+    }
+  },
+  {
+    "file": "sheep.mp3",
+    "kind": "effect",
+    "name": "بع‌بع گوسفند",
+    "tags": [
+      "گوسفند",
+      "ده"
+    ],
+    "seconds": 7.9,
+    "credit": {
+      "title": "Sheep bleating",
+      "creator": "earthcalling",
+      "licence": "Public domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Sheep_bleating.ogg"
+    }
+  },
+  {
+    "file": "splash.mp3",
+    "kind": "effect",
+    "name": "شلپ‌شلپ آب",
+    "tags": [
+      "آب"
+    ],
+    "seconds": 8,
+    "credit": {
+      "title": "Bathtub water splashes",
+      "creator": "gradha",
+      "licence": "Public domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Bathtub_water_splashes.ogg"
+    }
+  },
+  {
+    "file": "laughter.mp3",
+    "kind": "effect",
+    "name": "خنده و زنگ",
+    "tags": [
+      "خنده",
+      "زنگ"
+    ],
+    "seconds": 8,
+    "credit": {
+      "title": "Laughter then bell ring",
+      "creator": "ezwa",
+      "licence": "Public domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Laughter_then_bell_ring.ogg"
+    }
+  },
+  {
+    "file": "lullaby-brahms.mp3",
+    "kind": "music",
+    "name": "لالایی برامس، جعبه موسیقی",
+    "tags": [
+      "لالایی",
+      "جعبه موسیقی",
+      "آرام"
+    ],
+    "seconds": 46,
+    "credit": {
+      "title": "Lullaby wound up clock guten abend gute nacht",
+      "creator": "stephan",
+      "licence": "Public domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Lullaby_wound_up_clock_guten_abend_gute_nacht.ogg"
+    }
+  },
+  {
+    "file": "lullaby-prince.mp3",
+    "kind": "music",
+    "name": "لالایی شاهزادهٔ کوچولو، جعبه موسیقی",
+    "tags": [
+      "لالایی",
+      "جعبه موسیقی",
+      "آرام"
+    ],
+    "seconds": 46,
+    "credit": {
+      "title": "Lullaby wound up clock",
+      "creator": "stephan",
+      "licence": "Public domain",
+      "page": "https://commons.wikimedia.org/wiki/File:Lullaby_wound_up_clock.ogg"
+    }
+  },
+  {
+    "file": "music-box.mp3",
+    "kind": "music",
+    "name": "ریتم کوتاه جعبه موسیقی",
+    "tags": [
+      "جعبه موسیقی"
+    ],
+    "seconds": 5.1,
+    "credit": {
+      "title": "Simpe music box rythm",
+      "creator": "Sakhal1f",
+      "licence": "CC0",
+      "page": "https://commons.wikimedia.org/wiki/File:Simpe_music_box_rythm.wav"
+    }
+  }
+]

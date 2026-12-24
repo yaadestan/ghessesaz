@@ -79,3 +79,12 @@ def test_an_interrupted_download_goes_on(tmp_path):
         server.shutdown()
     assert (tmp_path / "f").read_bytes() == data
     assert ranges == [0, len(data) // 2]
+
+
+def test_a_new_version_of_the_page_is_seen_at_once(tmp_path, speaker):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("page")
+    (tmp_path / "assets" / "a.js").write_text("code")
+    client = TestClient(create_app(ModelStore(tmp_path / "models", {}), speaker, tmp_path))
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in client.get("/assets/a.js").headers
