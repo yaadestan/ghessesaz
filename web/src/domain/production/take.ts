@@ -50,6 +50,7 @@ export function assess(text: string, audio: Samples, heard: string, seed: number
 /** Fit to be used without asking the user. */
 export const isSound = (take: Take) => !take.hiss && take.accuracy >= ACCURATE && take.pace > 0.55 && take.pace < 2.2
 
+const CALM = 1.25 // the pace that suits a story
 const CUT_INTO = 5 // points for a first letter that is not whole
 
 /** How unfit a take is by itself, in the unit of the pitch: one semitone is one point. */
@@ -60,7 +61,7 @@ export function flaws(take: Take): number {
     (take.hiss ? 50 : 0) +
     (1 - take.accuracy) * 60 +
     (take.unasked ?? 0) * 6 +
-    Math.abs(Math.log2(take.pace)) * 1.5 +
+    Math.abs(Math.log2(take.pace / CALM)) * 1.5 +
     pitchDrift * 0.5 +
     toneDrift * 0.4 +
     abruptness(take.audio) * CUT_INTO +

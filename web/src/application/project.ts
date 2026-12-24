@@ -11,7 +11,7 @@ import { sampleFor } from '@/domain/casting/casting'
 import { plainText, type PerformerName } from '@/domain/story/delivery'
 import type { Mood } from '@/domain/story/mood'
 import { NO_NOTES, type Notes } from '@/domain/story/notes'
-import { easySpeed } from '@/domain/production/shaping'
+import { breaths, easySpeed } from '@/domain/production/shaping'
 import { NARRATOR, type Entry } from '@/domain/story/story'
 import { edited, shapedSound, type Edited, type Made } from './editSound'
 
@@ -191,8 +191,9 @@ export function editOf({ entries, edits, tracks }: Project, id: string, take?: T
   if (!spoken.has(entries)) spoken.set(entries, new Map(segmentsOf(entries).map((segment) => [segment.id, segment])))
   const segment = spoken.get(entries)!.get(id)
   const { effects, speed = segment && take && edits[id]?.speed === undefined ? easySpeed(segment.text, take.audio, segment.speaker === NARRATOR) : 1 } = tracks[segment?.speaker ?? ''] ?? {}
-  if (!effects && speed === 1) return edits[id]
-  return { ...edits[id], effects: combined(effects, edits[id]?.effects), speed: speed * (edits[id]?.speed ?? 1) }
+  const rests = segment && take ? breaths(take.audio, segment.speaker === NARRATOR).map((rest) => ({ ...rest, take: takeKey(take) })) : []
+  if (!effects && speed === 1 && !rests.length) return edits[id]
+  return { ...edits[id], ...(rests.length && { splices: [...rests, ...(edits[id]?.splices ?? [])] }), effects: combined(effects, edits[id]?.effects), speed: speed * (edits[id]?.speed ?? 1) }
 }
 /** With everything that was changed about it. */
 export const editedSound = (project: Project, id: string, take?: Take): Edited | undefined => {

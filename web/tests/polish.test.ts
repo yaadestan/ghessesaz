@@ -4,8 +4,8 @@ import { decibels, meanSquare, RATE, type Samples } from '@/domain/audio/signal'
 import { isStranger } from '@/domain/casting/voiceSample'
 import { evened, matching, polished } from '@/domain/production/polish'
 import { toneColour } from '@/domain/audio/acoustics'
-import { easySpeed } from '@/domain/production/shaping'
-import { silence } from '@/domain/audio/signal'
+import { breaths, easySpeed } from '@/domain/production/shaping'
+import { concat, silence } from '@/domain/audio/signal'
 import { voice } from './sounds'
 
 const tone = (hertz: number, length = 1, loud = 0.3): Samples => Float32Array.from({ length: length * RATE }, (_, i) => loud * Math.sin((2 * Math.PI * hertz * i) / RATE))
@@ -83,4 +83,14 @@ it('everybody comes a little towards the others, and stays who they are', () => 
   expect(alone.every((gain) => Math.abs(gain) < 1e-9)).toBe(true)
   expect(together[1]).toBeGreaterThan(0.3)
   expect(Math.max(...together.map(Math.abs))).toBeLessThan(3)
+})
+
+it('a line rests between its sentences, and not at its ends', () => {
+  const tone = Float32Array.from({ length: 24_000 }, (_, i) => 0.2 * Math.sin(i / 20 + 1))
+  const line = concat([silence(0.2), tone, silence(0.11), tone, silence(0.2)])
+  const [rest, ...others] = breaths(line, true)
+  expect(others).toEqual([])
+  expect(rest!.from).toBeCloseTo(1.255, 2)
+  expect(rest!.silence).toBeCloseTo(0.34, 2)
+  expect(breaths(concat([tone, silence(0.6), tone]), true)).toEqual([])
 })

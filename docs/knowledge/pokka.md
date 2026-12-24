@@ -26,6 +26,14 @@ Measured with speaker prints (WeSpeaker ResNet34; 1 is the same sound, two chara
 - A lower temperature, a longer or a louder clip did not help.
 - A sentence of the same voice before each line made lines more alike still (0.75), but it has to be cut off again. Not done yet.
 
+## Pace
+
+- There is no setting for the speed (its manual says so too). The manual says that it copies the pace of the clip, but a clip slowed down to 0.85 or 0.7 gave lines of the same length.
+- What helps: finished lines are slowed down to 115 words a minute for the narrator and 135 for the others (`easySpeed`), sentences that Pokka said one by one rest 0.45 or 0.35 s (`breaths`; rare, 2 of 103 lines, because short sentences are said in one go), and among the takes the calmer one is preferred.
+- The temperature (0.05 to 0.4) changed neither the pace nor how far the pitch wanders from seed to seed (about 1.8 semitones).
+- It often starts in the middle of the first letter, without any silence before it: 38 of 135 lines. A silence after the clip or more steps at the end changed nothing. Takes that begin cleanly are preferred (`abruptness`).
+- Bringing every line to one pitch afterwards by resampling made the lines less like the speaker (0.70 to 0.59 with one semitone at most), so it is not done.
+
 ## Questions
 
 - A question without a question word is said as a plain sentence in about half of the takes. More marks («؟؟», «؟!») or «آیا» did not help. TinyASR hears the difference and writes «.» in place of «؟» (`questions.ts`), so takes are made until one asks.

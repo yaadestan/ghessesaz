@@ -1,3 +1,4 @@
+import { abruptness } from '../audio/signal'
 import { flaws, isSound, type Take } from './take'
 
 /** What a listener can say about a take. The speech model takes no instructions, so each complaint says which take is better. */
@@ -26,6 +27,8 @@ const REMEDIES: Partial<Record<Complaint, (take: Take, refused: Take) => boolean
   high: (take, refused) => pitchAbove(refused, take) >= PITCH,
   question: (take, refused) => (take.unasked ?? 0) < (refused.unasked ?? 1),
   low: (take, refused) => pitchAbove(take, refused) >= PITCH,
+  // How it ends is not measured: a take that begins as cleanly may be the better one.
+  cut: (take, refused) => abruptness(take.audio) <= abruptness(refused.audio),
 }
 
 /** The best take that does not have the fault of the refused one, if there is one. */

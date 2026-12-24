@@ -29,6 +29,27 @@ export function easySpeed(text: string, sound: Samples, teller: boolean): number
   const pace = (words * 60) / seconds(sound)
   return Math.max(SLOWEST, Math.min(1, (teller ? EASY.teller : EASY.others) / pace))
 }
+const JOINT = { least: 0.109, most: 0.112 } // seconds of perfect silence; the speech model is told to put 0.11 between the sentences of a text
+const REST = { teller: 0.45, others: 0.35 } // seconds between two sentences of one line
+const joints = new WeakMap<Samples, readonly (readonly [at: number, length: number])[]>()
+function jointsOf(sound: Samples) {
+  const known = joints.get(sound)
+  if (known) return known
+  const found: [number, number][] = []
+  for (let i = 0, from = 0; i <= sound.length; i++) {
+    if (sound[i] === 0) continue
+    if (from > 0 && i < sound.length && i - from >= JOINT.least * RATE && i - from <= JOINT.most * RATE) found.push([(from + i) / 2 / RATE, (i - from) / RATE])
+    from = i + 1
+  }
+  joints.set(sound, found)
+  return found
+}
+/** Lets a line breathe between its sentences, which the speech model says nearly without a rest. */
+export const breaths = (sound: Samples, teller: boolean): Splice[] =>
+  jointsOf(sound).flatMap(([at, length]) => {
+    const more = (teller ? REST.teller : REST.others) - length
+    return more > 0 ? [{ from: at, to: at, silence: more }] : []
+  })
 const REACH = 0.06 // seconds in which a quieter place for a cut is looked for
 const SOFT = 0.006 // seconds; a cut should not click
 

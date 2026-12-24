@@ -94,7 +94,7 @@ it('a complaint picks the take without that fault, or none', () => {
   expect(remedy('slow', refused, takes)?.seed).toBe(3)
   expect(remedy('high', refused, takes)?.seed).toBe(2)
   expect(remedy('low', refused, takes)).toBeUndefined()
-  expect(remedy('noise', refused, takes)?.seed).toBe(3)
+  expect(remedy('noise', refused, takes)?.seed).toBe(2) // the calmer one
 })
 
 it('the studio actor gets the wish of the user as a tag', () => {
