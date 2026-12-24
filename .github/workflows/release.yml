@@ -12,6 +12,8 @@ jobs:
           - { os: macos-latest, name: macos }
           - { os: ubuntu-22.04, name: linux }
     runs-on: ${{ matrix.os }}
+    # What fails for another system must not keep the Windows installer from being published.
+    continue-on-error: ${{ matrix.name != 'windows' }}
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v5

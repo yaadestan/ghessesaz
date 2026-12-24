@@ -65,9 +65,10 @@ it('a clip far from the calm one is probably somebody else', () => {
 describe('the pace of a line', () => {
   const text = 'یکی بود یکی نبود توی یه ده کوچیک یه پیرزن بود' // 11 words
   it('is brought down to what can be followed, more for whoever tells the story', () => {
-    expect(easySpeed(text, silence(4), true)).toBeCloseTo(140 / 165, 2)
-    expect(easySpeed(text, silence(4), false)).toBe(1)
-    expect(easySpeed(text, silence(2), true)).toBe(0.78)
+    expect(easySpeed(text, silence(4), true)).toBeCloseTo(115 / 165, 2)
+    expect(easySpeed(text, silence(4), false)).toBeCloseTo(135 / 165, 2)
+    expect(easySpeed(text, silence(5), false)).toBe(1)
+    expect(easySpeed(text, silence(2), true)).toBe(0.7)
   })
   it('is left alone when it is calm, or only a call', () => {
     expect(easySpeed(text, silence(8), true)).toBe(1)

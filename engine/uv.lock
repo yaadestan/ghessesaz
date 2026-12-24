@@ -246,7 +246,7 @@ wheels = [
 
 [[package]]
 name = "ghessesaz-engine"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "." }
 dependencies = [
     { name = "ai-edge-litert" },

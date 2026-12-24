@@ -19,9 +19,9 @@ export const SPEEDS = { least: 0.7, most: 1.5 }
 /** How fast somebody reads, in words. */
 export const READING_SPEEDS = [[0.75, 'خیلی شمرده'], [0.83, 'شمرده'], [0.92, 'کمی آرام‌تر'], [1, 'همان‌طور که ساخته شد'], [1.1, 'کمی تندتر'], [1.2, 'تند']] as const
 /** Words a minute that are easy to follow; whoever tells the story leaves more time than the characters take. */
-const EASY = { teller: 140, others: 165 }
-const SLOWEST = 0.78 // slower than this a voice sounds drawn out
-const FEWEST = 5 // words; a call or a short answer may be fast
+const EASY = { teller: 115, others: 135 }
+const SLOWEST = 0.7 // slower than this a voice sounds drawn out
+const FEWEST = 3 // words; a call may be fast
 /** How much a line has to be slowed down so that it can be followed; 1 when it is calm enough. The speech model reads some lines half as fast again as others. */
 export function easySpeed(text: string, sound: Samples, teller: boolean): number {
   const words = plainText(text).split(/\s+/u).filter(Boolean).length

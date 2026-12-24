@@ -65,6 +65,12 @@ describe('choosing takes', () => {
     expect(chosen.get('a')!.seed).toBe(2)
   })
 
+  it('prefers a take whose first letter is whole', () => {
+    const said = Float32Array.from({ length: 24_000 }, (_, i) => 0.2 * Math.sin(i / 20))
+    const whole = concat([new Float32Array(720), said])
+    expect(chooseTakes([{ segmentId: 'a', takes: [take(1, 99, { audio: said }), take(2, 100, { audio: whole })] }]).get('a')!.seed).toBe(2)
+  })
+
   it('does not overrule the user', () => {
     expect(chooseTakes([{ segmentId: 'a', takes: [take(1, 99), take(2, 80, { hiss: true })], pinned: 2 }]).get('a')!.seed).toBe(2)
   })

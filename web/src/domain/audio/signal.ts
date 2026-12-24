@@ -81,6 +81,18 @@ export function quietest(sound: Samples, around: number, reach: number): number 
   return ((best + 0.5) * block) / RATE
 }
 
+const abrupt = new WeakMap<Samples, number>()
+/** How abruptly a sound begins, from 0 to 1: speech starts from silence, and a loud first moment means that its first letter is cut into. */
+export function abruptness(sound: Samples): number {
+  const known = abrupt.get(sound)
+  if (known !== undefined) return known
+  const level = levels(sound, RATE / 100)
+  const under = level.length ? percentile(level, 0.95) - level[0]! : 25 // dB
+  const found = Math.min(1, Math.max(0, (25 - under) / 20))
+  abrupt.set(sound, found)
+  return found
+}
+
 /** Cuts the silence at both ends, leaving a breath before and after. */
 export function trim(sound: Samples, threshold = 0.01): Samples {
   const first = sound.findIndex((x) => Math.abs(x) > threshold)

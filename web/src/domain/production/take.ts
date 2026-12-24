@@ -1,5 +1,5 @@
 import { hisses, measureVoice, type VoiceTraits } from '../audio/acoustics'
-import { seconds, type Samples } from '../audio/signal'
+import { abruptness, seconds, type Samples } from '../audio/signal'
 import { SAME_VOICE } from '../casting/likeness'
 import { letters, similarity } from '../text/persian'
 import { unasked } from '../text/questions'
@@ -50,6 +50,8 @@ export function assess(text: string, audio: Samples, heard: string, seed: number
 /** Fit to be used without asking the user. */
 export const isSound = (take: Take) => !take.hiss && take.accuracy >= ACCURATE && take.pace > 0.55 && take.pace < 2.2
 
+const CUT_INTO = 5 // points for a first letter that is not whole
+
 /** How unfit a take is by itself, in the unit of the pitch: one semitone is one point. */
 export function flaws(take: Take): number {
   const { pitch, pitchDrift, toneDrift } = take.traits
@@ -61,6 +63,7 @@ export function flaws(take: Take): number {
     Math.abs(Math.log2(take.pace)) * 1.5 +
     pitchDrift * 0.5 +
     toneDrift * 0.4 +
+    abruptness(take.audio) * CUT_INTO +
     Math.max(0, SAME_VOICE + 0.2 - (take.likeness ?? 1)) * 25 +
     (pitch === undefined ? 2 : 0)
   )
