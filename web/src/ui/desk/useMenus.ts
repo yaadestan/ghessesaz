@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, AudioLines, AudioWaveform, Bookmark, Clipboard, ClipboardPaste, Copy, CopyPlus, Download, FileAudio, Gauge, Hammer, Headphones, LibraryBig, ListMusic, Megaphone, MessageSquarePlus, MessagesSquare, Mic, Music, PencilLine, Play,
+  ArrowDown, ArrowUp, AudioLines, AudioWaveform, Bookmark, Clipboard, ClipboardPaste, Copy, CopyPlus, Download, Eraser, FileAudio, Gauge, Hammer, Headphones, LibraryBig, ListMusic, Megaphone, MessageSquarePlus, MessagesSquare, Mic, Music, PencilLine, Play,
   RefreshCw, Repeat, RotateCcw, Scissors, SlidersHorizontal, Sparkles, SpellCheck, Split, Timer, Trash2, UserRound, UserRoundPen, Volume1, Volume2, VolumeX, Wrench,
 } from '@lucide/vue'
 import { newSample } from '@/application/castVoices'
@@ -25,15 +25,21 @@ import { download } from '../download'
 import { when, type Item, type Section } from '../menu/menu'
 import { MOOD_ICONS } from '../moodIcons'
 import { usePlayer } from '../player'
+import { recheckedTake } from '../services'
+import { useChanger } from '../stores/changer'
+import { useCleaner } from '../stores/cleaner'
 import { useDesk, type Picked } from '../stores/desk'
+import { useImprove } from '../stores/improve'
 import { useLibrary } from '../stores/library'
 import { useProduction } from '../stores/production'
 import { usePronunciation } from '../stores/pronunciation'
 import { useRecorder } from '../stores/recorder'
+import { useSettings } from '../stores/settings'
 import { useSameVoice } from '../stores/sameVoice'
 import { useSound } from '../stores/sound'
 import { useStory } from '../stores/story'
 import { useStudio } from '../stores/studio'
+import { useVoices } from '../stores/voices'
 import { useClipTools } from '../timeline/useClipTools'
 import { editLine } from './editLine'
 
@@ -53,6 +59,7 @@ const say = (decibels: number) => (decibels ? `${fa(Math.abs(decibels))} دسی�
 /** Everything that can be done, by what it is done to. The menus of the script and of the timeline are made of the same parts. */
 export function useMenus() {
   const story = useStory()
+  const settings = useSettings()
   const desk = useDesk()
   const production = useProduction()
   const pronunciation = usePronunciation()
@@ -63,6 +70,10 @@ export function useMenus() {
   const studio = useStudio()
   const tools = useClipTools()
   const editor = useSoundEditor()
+  const improve = useImprove()
+  const voices = useVoices()
+  const changer = useChanger()
+  const cleaner = useCleaner()
   const player = usePlayer()
 
   const nameOf = (entry: Entry) => (isSpeech(entry) ? `${entry.speaker}: ${short(entry.text)}` : entry.kind === 'pause' ? 'سکوت' : entry.label || 'پایان زمینه')
@@ -172,7 +183,7 @@ export function useMenus() {
   ]
 
   // Sounds
-  const takeName = (take: Take) => `${take.voiceId === OWN_VOICE ? 'ضبط خودم' : 'برداشت'} ${fa(take.seed)}${isSound(take) ? '' : '، شاید غلط'}`
+  const takeName = (take: Take) => `${take.voiceId === OWN_VOICE ? 'ضبط خودم' : take.by ? 'ElevenLabs' : 'برداشت'} ${fa(take.seed)}${isSound(take) ? '' : '، شاید غلط'}`
   const takes = (segment: Segment): Section[] => {
     const all = validTakes(story.project, segment)
     const used = story.chosen.get(segment.id)
@@ -224,9 +235,19 @@ export function useMenus() {
       { title: 'می‌پرد وسط حرف قبلی', items: CUT_INS.map(([seconds, name]) => item(name, near(seconds), { overlap: seconds })) },
     ] }]
   }
+  /** ElevenLabs acts this one line of a Pokka story; the dialog shows the price on its button. */
+  const paidLine = (segment: Segment): Item[] => improve.priced([segment]).map(({ cost }) => ({ name: `این جمله با ElevenLabs (${fa(cost)} واحد)…`, icon: Sparkles, run: () => improve.show([segment]) }))
+  const changed = (segment: Segment, sound?: Take['audio']): Item => ({ name: sound ? 'همین ضبط با صدای نقش…' : 'بازی خودم با صدای نقش…', icon: AudioLines, run: () => changer.show(segment, sound) })
+  /** Noise out of what the user recorded: a new take beside it, so the recording stays. */
+  const cleanedTake = (segment: Segment, take: Take): Item => ({ name: 'پاک کردن نویز و آهنگ…', icon: Eraser, run: () => cleaner.open({
+    title: `ضبط ${fa(take.seed)} از «${short(segment.text)}»`,
+    sound: take.audio,
+    note: 'برداشت تازه‌ای کنار ضبط خودت می‌شود؛ قبلی سر جایش می‌ماند.',
+    keep: (sound) => story.addOwnTake(segment, sound),
+  }) })
   const ofSegment = (segment: Segment): Item[] => {
     const take = story.chosen.get(segment.id)
-    if (!take) return [own(segment), { name: 'صدایش را بساز', icon: Hammer, keys: 'B', disabled: Boolean(production.missing) || production.waiting.has(segment.id), run: () => production.makeOne(segment) }, speedOf(segment), ...startOf(segment.id)]
+    if (!take) return [own(segment), ...paidLine(segment), changed(segment), { name: 'صدایش را بساز', icon: Hammer, keys: 'B', disabled: Boolean(production.missing) || production.waiting.has(segment.id), run: () => production.makeOne(segment) }, speedOf(segment), ...startOf(segment.id)]
     return [
       { name: 'بشنو', icon: Volume2, keys: 'L', run: () => player.play(`${segment.id}#${take.seed}`, story.heard(segment.id, take)) },
       { name: 'پخش قصه از این‌جا', icon: Play, run: () => playFromClip(segment.id) },
@@ -235,6 +256,8 @@ export function useMenus() {
       ...startOf(segment.id),
       { name: 'دوباره بساز', icon: RefreshCw, keys: 'R', run: () => production.again(segment) },
       own(segment),
+      ...paidLine(segment),
+      changed(segment),
       { name: 'ایراد دارد…', icon: Wrench, sections: () => [{ title: 'چه ایرادی؟ بهترش جایش می‌آید.', items: Object.entries(COMPLAINTS).map(([id, name]) => ({ name, icon: Wrench, run: () => production.complain(segment, id as Complaint) })) }] },
     ]
   }
@@ -260,7 +283,7 @@ export function useMenus() {
   function lineMenu(entry: Entry, picked?: Picked): Section[] {
     if (!isSpeech(entry)) return [{ items: when(story.project.cueSounds[entry.id], { name: 'بشنو', icon: Volume2, run: () => player.play(entry.id, story.project.cueSounds[entry.id]!) }).concat(entry.kind === 'pause' ? [] : { name: 'صدا از کتابخانه و اینترنت', icon: LibraryBig, run: () => soundFromLibrary(entry) }).concat({ name: 'تنظیم‌هایش', icon: SlidersHorizontal, run: () => (desk.pane = 'subject') }) }, ...ofLine(entry)]
     const segment = desk.segmentOf.get(entry.id)
-    if (picked?.text) return [...ofWords(entry, picked), { items: [...atCursor(entry, picked), { name: 'کارهای کل این جمله', icon: Clipboard, sections: () => lineMenu(entry) }] }]
+    if (picked?.text) return [...ofWords(entry, picked), { items: [...atCursor(entry, picked), ...(segment ? paidLine(segment) : []), { name: 'کارهای کل این جمله', icon: Clipboard, sections: () => lineMenu(entry) }] }]
     return [
       ...(segment ? [{ items: ofSegment(segment) }] : []),
       moods(entry.mood, (mood) => setMood(entry, mood)),
@@ -311,10 +334,22 @@ export function useMenus() {
     ]
   }
 
+  /** The built-in recogniser can be wrong about Persian; this one hears the take again and keeps the better judgement. */
+  async function recheck(segment: Segment, take: Take) {
+    try {
+      const again = await recheckedTake(settings.elevenLabsKey, pronunciation.own, story.project, segment, take)
+      await story.setTakes(segment.id, (story.project.takes[segment.id] ?? []).map((old) => (old.seed === take.seed ? again : old)))
+      await confirmed(isSound(again) ? 'تلفظ درست شنیده شد' : 'شاید غلط خوانده شده', 'باشد', `ElevenLabs شنید: «${again.heard}»`)
+    } catch (problem) {
+      await confirmed('بازبینی نشد', 'باشد', problem instanceof Error ? problem.message : String(problem))
+    }
+  }
   function takeMenu(segment: Segment, take: Take): Section[] {
     return [{ items: [
       { name: 'بشنو', icon: Volume2, run: () => player.play(`${segment.id}#${take.seed}`, story.heard(segment.id, take)) },
       { name: 'همین در قصه باشد', icon: Headphones, checked: story.chosen.get(segment.id) === take, run: () => story.pin(segment.id, take.seed) },
+      ...when(take.voiceId === OWN_VOICE, changed(segment, take.audio), cleanedTake(segment, take)),
+      ...when(Boolean(settings.elevenLabsKey.trim()), { name: 'بازبینی دقیق‌تر تلفظ با ElevenLabs (کمتر از یک سنت)', icon: SpellCheck, run: () => recheck(segment, take) }),
       wavOf(segment.text, story.heard(segment.id, take)),
       keepItem(story.heard(segment.id, take), { name: `${segment.speaker}: ${segment.text}`, kind: 'voice', mood: segment.mood }),
       { name: 'این برداشت پاک شود', icon: Trash2, bad: true, run: () => story.dropTake(segment.id, take.seed) },
@@ -348,6 +383,7 @@ export function useMenus() {
         ...when(sample, { name: 'صدایش را بشنو', icon: Volume2, run: () => player.play(sample!.id, sample!.audio) }),
         { name: 'صدایش را عوض کن', icon: Mic, run: () => desk.show({ character }) },
         { name: 'صدا از کتابخانه', icon: LibraryBig, run: () => voiceFromLibrary(character, 'neutral') },
+        { name: 'صدای آماده از ElevenLabs…', icon: AudioLines, run: () => voices.open(character) },
         ...when(sample, keepItem(sample?.audio ?? new Float32Array(), { name: `صدای ${character}`, kind: 'voice', mood: sample?.mood, credit: sample && story.project.credits[sample.id] })),
         ...when(sample, { name: 'همین صدا با لحن دیگر', icon: Sparkles, sections: () => [{ title: 'ElevenLabs بازی می‌کند، Pokka از رویش می‌گوید', items: MOOD_IDS.filter((mood) => mood !== 'neutral').map((mood) => ({ name: MOODS[mood], icon: MOOD_ICONS[mood], run: () => sameVoice.open(character, mood) })) }] }),
         { name: 'تغییر نام', icon: PencilLine, run: () => rename(character) },
@@ -355,6 +391,7 @@ export function useMenus() {
       { items: [
         { name: 'اولین جمله‌اش', icon: MessageSquarePlus, run: () => desk.choose(first?.id, true) },
         { name: 'همهٔ جمله‌هایش را دوباره بساز', icon: RefreshCw, disabled: !story.segments.some((segment) => segment.speaker === character && story.chosen.has(segment.id)), run: () => remakeAll(character) },
+        ...when(!production.paid, { name: 'جمله‌هایش با ElevenLabs…', icon: Sparkles, run: () => improve.show(story.segments.filter((segment) => segment.speaker === character)) }),
       ] },
       ofTrack(character),
     ]

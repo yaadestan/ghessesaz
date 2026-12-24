@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { AudioLines, CircleCheck, FileUp, LibraryBig, Mic, RefreshCw, Sparkles, Square, Trash2 } from '@lucide/vue'
+import { AudioLines, CircleCheck, Eraser, FileUp, LibraryBig, Mic, RefreshCw, Sparkles, Square, Trash2 } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { newSample } from '@/application/castVoices'
 import { readable } from '@/domain/casting/voiceBrief'
-import { isStranger, problemsOf, type SampleProblem, type SampleSource } from '@/domain/casting/voiceSample'
+import { isStranger, problemsOf, type SampleProblem, type SampleSource, type VoiceSample } from '@/domain/casting/voiceSample'
 import { MOOD_IDS, MOODS, type Mood } from '@/domain/story/mood'
 import { decode } from '@/infrastructure/audio/codec'
 import { Microphone } from '@/infrastructure/audio/microphone'
 import { fa } from '../digits'
 import { useCasting } from '../stores/casting'
+import { useCleaner } from '../stores/cleaner'
 import { useSameVoice } from '../stores/sameVoice'
 import { useSettings } from '../stores/settings'
 import { useStory } from '../stores/story'
+import { useVoices } from '../stores/voices'
 import { MOOD_ICONS } from '../moodIcons'
 import CopyButton from './CopyButton.vue'
 import KeptCharacter from './KeptCharacter.vue'
 import { useMenus } from '../desk/useMenus'
+import { likenessOf } from '../useLikeness'
 import PlayButton from './PlayButton.vue'
 import StudioClips from './StudioClips.vue'
 import VoiceEffects from './VoiceEffects.vue'
@@ -26,6 +29,8 @@ const casting = useCasting()
 const settings = useSettings()
 const sameVoice = useSameVoice()
 const menus = useMenus()
+const voices = useVoices()
+const cleaner = useCleaner()
 
 const PROBLEMS: Record<SampleProblem, string> = {
   short: 'کوتاه است؛ دست‌کم ۳ ثانیه بهتر است',
@@ -33,6 +38,16 @@ const PROBLEMS: Record<SampleProblem, string> = {
   hiss: 'خش‌خش یکنواخت دارد',
 }
 const SOURCES: Record<SampleSource, string> = { recorded: 'ضبط خودت', uploaded: 'فایل خودت', elevenlabs: 'ElevenLabs', bundled: 'صدای آمادهٔ برنامه', library: 'از کتابخانه' }
+
+/** Only a recording of the real world has noise to take away. */
+const REAL: readonly SampleSource[] = ['recorded', 'uploaded', 'library']
+const clean = (sample: VoiceSample) =>
+  cleaner.open({
+    title: `صدای «${MOODS[sample.mood]}» ${props.character}`,
+    sound: sample.audio,
+    note: 'با «برگرداندن» (Ctrl+Z) همان قبلی برمی‌گردد.',
+    keep: (sound) => story.addSample(newSample(props.character, sample.mood, sample.source, sound)),
+  })
 
 const recording = ref<{ mood: Mood; microphone: Microphone }>()
 const problem = ref('')
@@ -49,7 +64,7 @@ const rows = computed(() => {
   const calm = sampleOf('neutral')
   return shown.value.map((mood) => {
     const sample = sampleOf(mood)
-    return { mood, sample, brief: story.briefOf(props.character, mood), problems: sample ? problemsOf(sample.audio) : [], stranger: Boolean(sample && mood !== 'neutral' && calm && isStranger(sample.audio, calm.audio)) }
+    return { mood, sample, brief: story.briefOf(props.character, mood), problems: sample ? problemsOf(sample.audio) : [], stranger: Boolean(sample && mood !== 'neutral' && calm && isStranger({ audio: sample.audio, likeness: likenessOf(sample.audio, calm.audio) }, calm.audio)) }
   })
 })
 const open = (event: Event) => {
@@ -86,6 +101,8 @@ const fromLibrary = (mood: Mood) => menus.voiceFromLibrary(props.character, mood
   <article :style="{ '--voice': ink }">
     <h2>{{ character }}</h2>
     <KeptCharacter :character="character" />
+    <p v-if="story.project.studioVoices[character]?.name" class="quiet">صدای ElevenLabs: <bdi>{{ story.project.studioVoices[character]!.name }}</bdi></p>
+    <button type="button" class="more" @click="voices.open(character)"><AudioLines :size="18" aria-hidden="true" />صدای آماده از ElevenLabs…</button>
     <ul>
       <li v-for="{ mood, sample, brief, problems, stranger } in rows" :key="mood">
         <PlayButton v-if="sample" :id="sample.id" :sound="sample.audio" :label="`شنیدن صدای ${MOODS[mood]} ${character}`" />
@@ -103,6 +120,7 @@ const fromLibrary = (mood: Mood) => menus.voiceFromLibrary(props.character, mood
             </button>
             <label class="button"><FileUp :size="18" aria-hidden="true" />فایل صدا<input type="file" accept="audio/*" @change="upload(mood, $event)" /></label>
             <button type="button" @click="fromLibrary(mood)"><LibraryBig :size="18" aria-hidden="true" />از کتابخانه</button>
+            <button v-if="sample && REAL.includes(sample.source)" type="button" @click="clean(sample)"><Eraser :size="18" aria-hidden="true" />پاک کردن نویز و آهنگ</button>
             <button v-if="mood !== 'neutral' && sampleOf('neutral')" type="button" :class="{ same: !sample }" @click="sameVoice.open(character, mood)"><component :is="sample ? RefreshCw : Sparkles" :size="18" aria-hidden="true" />{{ sample ? 'دوباره بساز' : 'با همین صدا بساز' }}</button>
             <button v-else-if="mood === 'neutral' && settings.elevenLabsKey && story.project.studioVoices[character]" type="button" :disabled="Boolean(casting.busy)" @click="casting.recordMood(character, mood)"><component :is="sample ? RefreshCw : Sparkles" :size="18" aria-hidden="true" />{{ sample ? 'دوباره بساز' : 'با ElevenLabs' }} ({{ fa(brief.script.length) }} کاراکتر)</button>
           </div>

@@ -1,4 +1,5 @@
 import type { Samples } from '@/domain/audio/signal'
+import type { VoicePrint } from '@/domain/casting/likeness'
 import type { Direction } from '@/domain/casting/voiceBrief'
 import type { Asset, Credit, Kind } from '@/domain/library/asset'
 import type { Makeable } from '@/domain/library/soundBrief'
@@ -24,6 +25,11 @@ export interface SpeechModel {
   speak(request: SpeechRequest): Promise<Samples>
 }
 
+/** Tells voices apart. */
+export interface VoicePrinter {
+  print(sound: Samples): Promise<VoicePrint>
+}
+
 export interface Recognizer {
   prepare(onProgress: OnProgress): Promise<void>
   transcribe(sound: Samples): Promise<string>
@@ -40,6 +46,9 @@ export interface VoicePreview {
 export interface StudioUsage {
   used: number
   limit: number
+  plan?: string
+  /** When the used credits start again at nothing. */
+  resetsAt?: number
 }
 
 /** The voice is no longer in the user's account. */
@@ -55,6 +64,53 @@ export interface VoiceStudio {
   /** Makes a voice like the one in a recording of at least 10 s, and returns its id. */
   copy(name: string, recording: Samples): Promise<string>
   act(voiceId: string, direction: Direction): Promise<Samples>
+  /** Several lines said as one talk, each speaker reacting to the one before; the sounds come back line by line. */
+  converse(lines: readonly (Direction & { voiceId: string })[]): Promise<Samples[]>
+  /** Says what a recording says, with its acting and timing, in another voice. It is charged by the length of the recording. */
+  change(voiceId: string, recording: Samples, clean: boolean): Promise<Samples>
+}
+
+/** A ready voice of the studio: one in the user's account, or one that others share. */
+export interface ListedVoice {
+  id: string
+  name: string
+  about: string
+  /** Gender, age, language and the like, as the service words them. */
+  labels: string[]
+  /** An address of a short sample; listening is free. */
+  preview?: string
+  /** The sharer's public id; only of a shared voice that is not in the account yet. */
+  owner?: string
+  /** Days of warning before a shared voice is taken away; 0 is none. Nothing for a voice of the user's own. */
+  notice?: number
+  /** A line that costs one credit a letter costs this many times that with this voice. */
+  rate?: number
+  freeAllowed?: boolean
+  /** What is said with it is checked by the service. */
+  moderated?: boolean
+  /** Why it cannot be added to this account. */
+  blocked?: string
+}
+
+export interface VoiceQuestion {
+  words: string
+  language?: string
+  gender?: string
+  age?: string
+  useCase?: string
+}
+
+export interface VoicePage {
+  voices: ListedVoice[]
+  /** To ask for what comes after these; nothing at the end. */
+  next?: string
+}
+
+export interface VoiceShelf {
+  mine(question: VoiceQuestion, after?: string): Promise<VoicePage>
+  shared(question: VoiceQuestion, after?: string): Promise<VoicePage>
+  /** Puts a shared voice into the account, where it takes a place, and returns its id there. */
+  add(voice: ListedVoice, name: string): Promise<string>
 }
 
 /** A sound to make from words. */
@@ -65,6 +121,13 @@ export interface SoundRequest {
   seconds: number
   /** It will be repeated under a scene, so its end should flow into its start. */
   loop: boolean
+  /** How closely the words are followed, from 0 to 1; only some makers can be told. */
+  influence?: number
+}
+
+/** A paid service that keeps the voice of a recording and takes away noise and music. */
+export interface SoundCleaner {
+  isolate(recording: Samples): Promise<Samples>
 }
 
 export interface SoundGenerator {

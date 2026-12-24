@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Download, ExternalLink, Star, Trash2 } from '@lucide/vue'
+import { Check, Download, Eraser, ExternalLink, Star, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
 import { isFree, KIND_IDS, KINDS, type Asset, type Kind } from '@/domain/library/asset'
 import { MOOD_IDS, MOODS, type Mood } from '@/domain/story/mood'
@@ -7,12 +7,14 @@ import { wav } from '@/infrastructure/audio/codec'
 import { confirmed } from '../ask'
 import { fa } from '../digits'
 import { download } from '../download'
+import { useCleaner } from '../stores/cleaner'
 import { useLibrary } from '../stores/library'
 import TagsInput from './TagsInput.vue'
 
 /** What is known about the chosen sounds, to be put in order. With several of them, a change is made to all. */
 const props = defineProps<{ chosen: readonly Asset[]; known: readonly string[] }>()
 const library = useLibrary()
+const cleaner = useCleaner()
 const ids = computed(() => props.chosen.map(({ id }) => id))
 const only = computed(() => (props.chosen.length === 1 ? props.chosen[0] : undefined))
 const same = <T,>(read: (asset: Asset) => T) => (props.chosen.every((asset) => read(asset) === read(props.chosen[0]!)) ? read(props.chosen[0]!) : undefined)
@@ -30,6 +32,14 @@ async function remove() {
   const what = own.value.length === 1 ? `«${own.value[0]!.name}»` : `${fa(own.value.length)} صدا`
   if (await confirmed(`${what} از کتابخانه پاک شود؟`, 'پاک کن', 'در قصه‌هایی که از آن استفاده کرده‌ای می‌ماند.')) await library.remove(own.value.map(({ id }) => id))
 }
+/** The clean one is kept beside the one that was there. */
+const clean = async (asset: Asset) =>
+  cleaner.open({
+    title: asset.name,
+    sound: await library.soundOf(asset),
+    note: 'صدای پاک‌شده کنار قبلی در کتابخانه می‌ماند؛ قبلی پاک نمی‌شود.',
+    keep: (sound) => library.keep(sound, { name: `${asset.name}، پاک‌شده`, kind: 'voice', mood: asset.mood, tags: asset.tags, credit: asset.credit }),
+  })
 const save = async (asset: Asset) => download(wav(await library.soundOf(asset)), `${asset.name.replace(/[\\/:*?"<>|]/g, ' ')}.wav`)
 </script>
 
@@ -43,6 +53,7 @@ const save = async (asset: Asset) => download(wav(await library.soundOf(asset)),
     <div class="field"><span>تگ‌ها{{ only ? '' : ' (آن‌هایی که همه دارند)' }}</span><TagsInput :tags="shared" :known="known" @change="retag" /></div>
     <div class="actions">
       <button type="button" :aria-pressed="same((asset) => asset.favourite) === true" class="choice" @click="change({ favourite: !same((asset) => asset.favourite) })"><Star :size="18" aria-hidden="true" />برگزیده</button>
+      <button v-if="only?.kind === 'voice'" type="button" @click="clean(only)"><Eraser :size="18" aria-hidden="true" />پاک کردن نویز و آهنگ</button>
       <button v-if="only" type="button" @click="save(only)"><Download :size="18" aria-hidden="true" />WAV</button>
       <button v-if="own.length" type="button" class="bare warn" @click="remove"><Trash2 :size="18" aria-hidden="true" />پاک کن</button>
     </div>

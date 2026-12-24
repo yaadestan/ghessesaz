@@ -27,6 +27,7 @@ def pack() -> None:
             f"--add-data={PAGE}:page",
             "--collect-all=pokka",
             "--collect-all=ai_edge_litert",
+            "--collect-binaries=onnxruntime",
             "--collect-submodules=uvicorn",
             f"--distpath={HERE / 'dist'}",
             f"--workpath={HERE / 'build'}",

@@ -1,10 +1,13 @@
-import { trim, type Samples } from '@/domain/audio/signal'
+import { seconds, trim, type Samples } from '@/domain/audio/signal'
 import { segmentsOf, type Segment } from '@/domain/production/segment'
 import { assess as assessHere, flaws, isSound, type Take } from '@/domain/production/take'
 import type { Performer } from './performers'
 import type { Assess, Recognizer } from './ports'
+import { SAME_PERSON } from '@/domain/production/improve'
 import { pitchOf } from '@/domain/casting/voiceSample'
-import { validTakes, voiceOf, voicesOf, type Project } from './project'
+import { SAME_VOICE } from '@/domain/casting/likeness'
+import type { VoiceEar } from './settleVoices'
+import { spokenFrom, validTakes, voiceOf, voicesOf, type Project } from './project'
 
 /** How many sound takes are wanted of a segment, and how many failed ones are accepted before giving up on it. */
 export interface Effort {
@@ -20,11 +23,11 @@ export const EFFORTS = {
 } as const satisfies Record<string, Effort>
 
 const KEPT = 6
-/** Semitones around the pitch of a clip in which a take is still the same person; the model wanders by half an octave. */
-const SAME_PERSON = 1.5
+/** Seconds; from a shorter call nobody can tell who it was. */
+const TELLING = 1.5
 
 export interface ProductionHooks {
-  onSegment(segment: Segment): void
+  onSegment(segment: Segment): void | Promise<void>
   onTakes(segment: Segment, takes: Take[]): void | Promise<void>
 }
 
@@ -34,6 +37,8 @@ export class StoryProduction {
     private readonly performer: Performer,
     private readonly recognizer: Recognizer,
     private readonly assess: Assess = async (...take) => assessHere(...take),
+    /** Without it, voices are told apart by their pitch only. */
+    private readonly ear?: VoiceEar,
   ) {}
 
   /** Segments that still need takes; a story can be stopped and continued. */
@@ -46,7 +51,8 @@ export class StoryProduction {
       if (signal.aborted) return
       const voiceId = voiceOf(project, segment)
       if (!voiceId) continue
-      hooks.onSegment(segment)
+      await hooks.onSegment(segment)
+      if (signal.aborted) return
       const made: Take[] = []
       try {
         await this.newTakes(project, segment, voiceId, effort, signal, made)
@@ -57,16 +63,20 @@ export class StoryProduction {
     }
   }
 
-  /** Fills `made`. The next take is performed while the last one is being listened to, unless enough of them may be sound. It goes on until one is near the pitch of the clip. */
+  /** Fills `made`. The next take is performed while the last one is being listened to, unless enough of them may be sound. It goes on until one is surely the voice of the clip. */
   private async newTakes(project: Project, segment: Segment, voiceId: string, { wanted, spare }: Effort, signal: AbortSignal, made: Take[]): Promise<void> {
     const text = this.performer.wordsOf(segment)
     const firstSeed = Math.max(0, ...(project.takes[segment.id] ?? []).map((take) => take.seed)) + 1
     const heard: Promise<Take>[] = []
     const clip = project.samples.find(({ id }) => id === voiceId)
-    const pitch = clip && pitchOf(clip.audio)
-    const fits = (take: Take) => isSound(take) && (pitch === undefined || take.traits.pitch === undefined || Math.abs(take.traits.pitch - pitch) <= SAME_PERSON)
+    const from = clip && spokenFrom(project, clip)
+    const pitch = from && pitchOf(from)
+    const fits = (take: Take) => isSound(take) && (take.likeness ?? 1) >= SAME_VOICE && (pitch === undefined || take.traits.pitch === undefined || Math.abs(take.traits.pitch - pitch) <= SAME_PERSON)
     const enough = () => made.filter(isSound).length >= wanted && made.some(fits)
-    const listen = async (audio: Samples, seed: number) => this.assess(text, audio, await this.recognizer.transcribe(audio), seed, voiceId)
+    const listen = async (audio: Samples, seed: number): Promise<Take> => {
+      const take = await this.assess(text, audio, await this.recognizer.transcribe(audio), seed, voiceId)
+      return this.ear && from && seconds(audio) >= TELLING ? { ...take, likeness: await this.ear.alike(audio, from) } : take
+    }
     for (let i = 0; i < wanted + spare && !signal.aborted; ) {
       if (made.filter(isSound).length + heard.length < wanted || (!heard.length && !enough())) {
         const seed = firstSeed + i++

@@ -10,6 +10,8 @@ import { charactersOf, isSpeech, moodsOf, NARRATOR } from './story'
 
 /** Something in an assistant's answer that would go wrong later: for the user, and for the assistant that should correct it. */
 export interface Flaw {
+  /** Which rule of one line it breaks; nothing for what is about the whole script. */
+  kind?: LineKind
   text: string
   /** The same in English, for the assistant. */
   request: string
@@ -17,6 +19,24 @@ export interface Flaw {
 
 const MOST_CHARACTERS = 8
 const LATIN = /[A-Za-z]/
+
+export type LineKind = 'mood' | 'long' | 'shout' | 'latin' | 'bracket' | 'tags'
+
+/** A spoken line as the rules see it; `mood` is what stands in the brackets, as written. */
+export interface Said {
+  mood?: string
+  text: string
+}
+
+/** What can be wrong with one line by itself, in the order it is told. */
+export const LINE_RULES: readonly { kind: LineKind; only?: 'pokka'; breaks: (said: Said) => boolean; text: string; request: string }[] = [
+  { kind: 'mood', breaks: ({ mood }) => Boolean(mood) && !moodFromDirection(mood!), text: 'لحن این خط‌ها شناخته نشد', request: `The mood in these lines is not one of ${Object.values(MOODS).join('، ')}` },
+  { kind: 'long', breaks: ({ text }) => plainText(text).length > LONGEST_LINE, text: 'این حرف‌ها طولانی‌اند و بهتر است دو خط شوند', request: 'These lines are too long; split each into two lines of the same speaker' },
+  { kind: 'shout', breaks: ({ mood, text }) => ['afraid', 'sad'].includes(moodFromDirection(mood ?? '') ?? '') && plainText(text).includes('!'), text: 'علامت «!» ترس و غم را عصبانی می‌کند', request: 'Afraid and sad lines must use «…» and no «!»' },
+  { kind: 'latin', breaks: ({ text }) => LATIN.test(plainText(text)), text: 'این خط‌ها حروف لاتین دارند', request: 'These lines have Latin letters outside tags and IPA; write the words in Persian' },
+  { kind: 'bracket', breaks: ({ text }) => (text.match(/\[/g)?.length ?? 0) !== (text.match(/\]/g)?.length ?? 0), text: 'کروشهٔ یک تگ باز یا بسته نشده است', request: 'A tag in these lines has an unmatched bracket' },
+  { kind: 'tags', only: 'pokka', breaks: ({ text }) => hasNotes(text), text: 'Pokka تگ نمی‌فهمد', request: 'Remove the square-bracket tags and IPA from these lines' },
+]
 
 const linesOf = (script: string) => script.split('\n').map((line) => line.replaceAll('**', '').trim()).filter(Boolean)
 const quoted = (line: string) => `«${line.length > 45 ? `${line.slice(0, 45)}…` : line}»`
@@ -45,21 +65,16 @@ export function reviewScript(script: string, wishes: PromptWishes): Flaw[] {
 
   const flaws: Flaw[] = []
   const notes = parseNotes(script, charactersOf(entries))
-  const each = (found: string[], text: string, request: string) => {
-    if (found.length) flaws.push({ text: `${text}: ${found.slice(0, 3).map(quoted).join('، ')}${found.length > 3 ? ' و …' : ''}`, request: `${request}: ${found.map(quoted).join(' ')}` })
+  const each = (found: string[], text: string, request: string, kind?: LineKind) => {
+    if (found.length) flaws.push({ ...(kind && { kind }), text: `${text}: ${found.slice(0, 3).map(quoted).join('، ')}${found.length > 3 ? ' و …' : ''}`, request: `${request}: ${found.map(quoted).join(' ')}` })
   }
   const first = spoken[0]!
   const last = spoken.at(-1)!
 
   each(lines.filter((line) => (isNote(line) ? !isGoodNote(line) : !OTHER.test(line) && !SPOKEN.test(line))), 'این خط‌ها شکل درستی ندارند', 'These lines have none of the allowed forms')
-  each(dialogue.filter(({ mood }) => mood && !moodFromDirection(mood)).map(({ line }) => line), 'لحن این خط‌ها شناخته نشد', `The mood in these lines is not one of ${Object.values(MOODS).join('، ')}`)
-  each(dialogue.filter(({ text }) => plainText(text).length > LONGEST_LINE).map(({ line }) => line), 'این حرف‌ها طولانی‌اند و بهتر است دو خط شوند', 'These lines are too long; split each into two lines of the same speaker')
-  each(dialogue.filter(({ mood, text }) => ['afraid', 'sad'].includes(moodFromDirection(mood ?? '') ?? '') && plainText(text).includes('!')).map(({ line }) => line), 'علامت «!» ترس و غم را عصبانی می‌کند', 'Afraid and sad lines must use «…» and no «!»')
-  each(dialogue.filter(({ text }) => LATIN.test(plainText(text))).map(({ line }) => line), 'این خط‌ها حروف لاتین دارند', 'These lines have Latin letters outside tags and IPA; write the words in Persian')
-  each(dialogue.filter(({ text }) => (text.match(/\[/g)?.length ?? 0) !== (text.match(/\]/g)?.length ?? 0)).map(({ line }) => line), 'کروشهٔ یک تگ باز یا بسته نشده است', 'A tag in these lines has an unmatched bracket')
+  for (const rule of LINE_RULES) if (!rule.only || rule.only === wishes.performer) each(dialogue.filter(rule.breaks).map(({ line }) => line), rule.text, rule.request, rule.kind)
 
   if (wishes.performer === 'pokka') {
-    each(dialogue.filter(({ text }) => hasNotes(text)).map(({ line }) => line), 'Pokka تگ نمی‌فهمد', 'Remove the square-bracket tags and IPA from these lines')
     each([...new Set(dialogue.flatMap(({ text }) => misreadWords(text).map(({ word }) => word)))], 'Pokka این کلمه‌ها را درست نمی‌گوید', 'The voice cannot pronounce these words; replace them')
   } else if (!dialogue.some(({ text }) => /\[[^\]]+\]/.test(text))) {
     flaws.push({ text: 'هیچ تگ بازی‌ای نگذاشته است.', request: 'There are no acting tags. Add fitting tags in square brackets, as described under ACTING TAGS.' })

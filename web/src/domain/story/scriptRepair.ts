@@ -10,16 +10,16 @@ export interface Repair {
 }
 
 const PIECE = 150 // letters; as long as the prompt asks for
-const fold = (name: string) => name.replace(/[\u200c\u064b-\u0652\s]/gu, '').replace(/[يى]/gu, 'ی').replace(/ك/gu, 'ک').replace(/[أإآ]/gu, 'ا').replace(/ۀ|هٔ/gu, 'ه')
+export const fold = (name: string) => name.replace(/[\u200c\u064b-\u0652\s]/gu, '').replace(/[يى]/gu, 'ی').replace(/ك/gu, 'ک').replace(/[أإآ]/gu, 'ا').replace(/ۀ|هٔ/gu, 'ه')
 
 /** Fear and sorrow with «…», because «!» makes the voice angry. Tags and IPA have none. */
-const calmed = (text: string) =>
+export const calmed = (text: string) =>
   text
     .replace(/[!؟?]*[؟?][!؟?]*/gu, '؟')
     .replace(/\s*(?:…|\.{3,})?\s*!+(?:\s*(?:…|\.{3,}))?/gu, '…')
 
 /** A long line as several, cut only after a sentence and never inside a tag. */
-function pieces(text: string): string[] {
+export function pieces(text: string): string[] {
   const sentences = text.match(/(?:\[[^\]]*\]|[^.!؟…[])+(?:\.{3,}|[.!؟…]+)?["»”]?\s*/gu) ?? [text]
   if (sentences.join('') !== text) return [text]
   const made: string[] = []

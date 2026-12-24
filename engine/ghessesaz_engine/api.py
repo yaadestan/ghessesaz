@@ -12,14 +12,16 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .keep import default_folder, keep_router
+from .likeness import VoicePrinter
+from .mcp_api import add_mcp
 from .models import ModelStore
 from .sounds import LONGEST, Kind, SoundMaker
 from .speech import LATENT_SIZE, Speaker
 
 RATE = 24_000
 # Raised when the page needs something new of the engine; 2: phoneme tokens in Persian text, 3: sounds and music,
-# 4: copies of stories and the library on disk.
-API = 4
+# 4: copies of stories and the library on disk, 5: whose voice a sound is.
+API = 5
 MAX_CLIP = 30 * RATE
 Raw = Annotated[bytes, Body(media_type="application/octet-stream")]
 
@@ -44,6 +46,7 @@ def create_app(
     sound_models: dict[Kind, ModelStore] | None = None,
     maker: SoundMaker | None = None,
     stories: Path | None = None,
+    printer: VoicePrinter | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Ghessesaz engine")
     # Other sites must not reach the engine through a name that points to this computer.
@@ -95,6 +98,14 @@ def create_app(
             raise HTTPException(422, "expected the voice as /api/voice returns it")
         return _raw(speaker.speak(text, latents.reshape(-1, LATENT_SIZE), seed, temperature, pause))
 
+    @app.post("/api/likeness")
+    def likeness(sound: Raw) -> Response:
+        """The voice as 256 numbers of length 1; the product of two says how alike they are."""
+        if printer is None:
+            raise HTTPException(404, "this engine cannot tell voices apart")
+        require(models)
+        return _raw(printer.print(_floats(sound)[:MAX_CLIP], RATE))
+
     def sounds_of(kind: Kind) -> ModelStore:
         if maker is None or sound_models is None:
             raise HTTPException(404, "this engine makes no sounds")
@@ -122,6 +133,7 @@ def create_app(
 
     app.include_router(keep_router(stories or default_folder()))
 
+    add_mcp(app, page)
     models.root.mkdir(parents=True, exist_ok=True)
     app.mount("/models", StaticFiles(directory=models.root))
     if page and page.exists():

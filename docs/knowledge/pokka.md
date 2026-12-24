@@ -15,6 +15,16 @@ Model 1.0, q8 weights, 24 kHz. Findings come from listening tests of one play wi
 - So make several takes, prefer little drift within a take, and choose takes of a character with a common pitch.
 - Room and tone jump where two generations meet. Generate consecutive lines of a character in one piece.
 
+## One person
+
+Measured with speaker prints (WeSpeaker ResNet34; 1 is the same sound, two characters are 0 to 0.3). A listener who heard "another person" and the numbers agreed: takes of 0.42 to 0.51 to their clip passed, those of 0.13 to 0.32 did not.
+
+- Pokka copies a clip loosely: the lines of one narrator were 0.29 like the clip on average, the worst 0.16.
+- It copies its own speech much better. With its best reading of the clip as the reference, the lines were 0.73 like that reference and 0.47 like the clip (worst 0.37).
+- So the program settles every clip once before its first line (`settleVoices.ts`): it reads a few lines from the clip and keeps the reading that is most like the character. A mood is settled to the calm voice too, because a clip of a mood was sometimes made with another voice.
+- A lower temperature, a longer or a louder clip did not help.
+- A sentence of the same voice before each line made lines more alike still (0.75), but it has to be cut off again. Not done yet.
+
 ## Hiss
 
 - Now and then it adds seconds of steady hiss: 4 of 6 takes of one line. A recogniser does not notice, because the words are right. `hisses` looks for a long, steady level.

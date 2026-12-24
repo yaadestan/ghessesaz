@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { creditsOf } from '@/application/project'
-import { creditLine } from '@/domain/library/asset'
+import { creditsOf, creditsText } from '@/application/project'
 import { useStory } from '../stores/story'
 import { download } from '../download'
 import { when } from '../menu/menu'
@@ -15,7 +14,7 @@ const sound = useSound()
 const production = useProduction()
 const story = useStory()
 const credits = computed(() => creditsOf(story.project))
-const saveCredits = () => download(new Blob([`صداهای «${story.project.title}»\n\n${credits.value.map(creditLine).join('\n')}\n`], { type: 'text/plain;charset=utf-8' }), 'نام سازندگان صداها.txt')
+const saveCredits = () => download(new Blob([creditsText(story.project)], { type: 'text/plain;charset=utf-8' }), 'نام سازندگان صداها.txt')
 const open = (event: MouseEvent) =>
   openMenu(event, production.remaining.length ? 'خروجی از آن‌چه تا حالا ساخته شده' : 'خروجی', [
     {

@@ -10,15 +10,15 @@ import type { VoiceSample } from '@/domain/casting/voiceSample'
 import type { Credit } from '@/domain/library/asset'
 import { segmentsOf, type Segment } from '@/domain/production/segment'
 import type { Music, Score } from '@/domain/production/timeline'
-import type { Take } from '@/domain/production/take'
-import type { PerformerName } from '@/domain/story/delivery'
+import { OWN_VOICE, type Take } from '@/domain/production/take'
+import { plainText, type PerformerName } from '@/domain/story/delivery'
 import type { Mood } from '@/domain/story/mood'
 import { parseNotes } from '@/domain/story/notes'
 import { parseScript } from '@/domain/story/scriptParser'
 import * as script from '@/domain/story/script'
 import { charactersOf, isSpeech, moodsOf, renameCharacter, type Entry, type Speech } from '@/domain/story/story'
 import { misreadWords, respell, timesIn } from '@/domain/text/lexicon'
-import { repository, stockClip } from '../services'
+import { measured, repository, stockClip } from '../services'
 
 /** A copy without Vue's proxies, which the browser's database cannot store. Sounds are shared, not copied. */
 function plain<T>(value: T): T {
@@ -88,6 +88,22 @@ export const useStory = defineStore('story', () => {
     future.value = []
     Object.assign(project.value, next)
     return save()
+  }
+  /** Several changes as one step to undo; when one of them fails, none is kept. `work` must change the story without waiting. */
+  function asOne<T>(work: () => T): T {
+    const [earlier, later, start] = [past.value, future.value, board()]
+    const rest = () => void (past.value !== earlier && (past.value = [...earlier, start].slice(-DEPTH)))
+    try {
+      const result = work()
+      rest()
+      return result
+    } catch (problem) {
+      Object.assign(project.value, start)
+      past.value = earlier
+      future.value = later
+      void save()
+      throw problem
+    }
   }
   function travel(from: typeof past, to: typeof past) {
     const target = from.value.at(-1)
@@ -255,13 +271,43 @@ export const useStory = defineStore('story', () => {
     return change({ [score]: music, edits, ...credited(score, credit) })
   }
 
-  async function setTakes(segmentId: string, takes: Take[]) {
-    project.value.takes[segmentId] = still(takes)
-    await repository.saveTakes(toRaw(project.value), segmentId)
+  /** The story that something was made for, as it is now: the user may have opened another one while it was made. */
+  const owner = (made: Project) => (made.id === project.value.id ? project.value : made)
+  const removed = (made: Project) => made.id !== project.value.id && !shelf.value.some(({ id }) => id === made.id)
+
+  async function setTakes(segmentId: string, takes: Take[], into: Project = project.value) {
+    if (into !== project.value && removed(into)) return
+    const target = owner(into)
+    target.takes[segmentId] = into.takes[segmentId] = still(takes)
+    await repository.saveTakes(toRaw(target), segmentId)
   }
+  /** Something that was made for a story goes into that one. */
+  async function putInto(into: Project, put: (story: Project) => void) {
+    if (into !== project.value && removed(into)) return
+    const target = owner(into)
+    for (const one of new Set([target, into])) put(one)
+    await (target === project.value ? save() : repository.save(plain(target)))
+  }
+  /** A voice of the studio that was made for a story. */
+  const setStudioVoice = (character: string, voice: StudioVoice, into: Project = project.value) => putInto(into, (one) => (one.studioVoices[character] = voice))
+  /** What the speech model speaks from in place of a clip. What belonged to clips that are gone goes too. */
+  const setSettled = (clip: VoiceSample, sound: Samples, into: Project = project.value) =>
+    putInto(into, (one) => (one.settled = Object.fromEntries([...Object.entries(one.settled ?? {}).filter(([id]) => one.samples.some((sample) => sample.id === id)), [clip.id, sound]])))
 
   const unpinned = (segmentId: string) => Object.fromEntries(Object.entries(project.value.pins).filter(([id]) => id !== segmentId))
   const pin = (segmentId: string, seed: number | undefined) => change({ pins: { ...unpinned(segmentId), ...(seed !== undefined && { [segmentId]: seed }) } })
+
+  /** Several choices at once, undone together. */
+  const pinAll = (chosen: Project['pins']) => change({ pins: { ...project.value.pins, ...chosen } })
+
+  /** What the user said themselves, as a take of the line that is used. It is taken as right. */
+  async function addOwnTake(segment: Segment, sound: Samples) {
+    const takes = project.value.takes[segment.id] ?? []
+    const seed = Math.max(0, ...takes.map((take) => take.seed)) + 1
+    const text = plainText(segment.text)
+    await setTakes(segment.id, [...takes, await measured(text, sound, text, seed, OWN_VOICE)])
+    await pin(segment.id, seed)
+  }
 
   async function dropTakes(segmentId: string, seeds: readonly number[]) {
     if (seeds.includes(project.value.pins[segmentId]!)) project.value.pins = unpinned(segmentId)
@@ -294,7 +340,7 @@ export const useStory = defineStore('story', () => {
     canRedo: computed(() => future.value.length > 0),
     undo: () => travel(past, future),
     redo: () => travel(future, past),
-    change, save, open, openLatest, refresh, restore, remove, retitle, analyse, begin, insert, split, carve, pauseAt, duplicate, editEntry, sayHere, removeEntry, moveEntry, shiftEntry, rename, fixMisread,
-    addSample, recast, castWithStockVoices, removeSample, setCueSound, setMusic, forgetMusicNotes, setTakes, pin, dropTake, dropTakes, reject, setMood, heard, wish, performBy, moodsUsed, briefOf,
+    change, asOne, stockSample, save, open, openLatest, refresh, restore, remove, retitle, analyse, begin, insert, split, carve, pauseAt, duplicate, editEntry, sayHere, removeEntry, moveEntry, shiftEntry, rename, fixMisread,
+    addSample, recast, castWithStockVoices, removeSample, setCueSound, setMusic, forgetMusicNotes, setTakes, setStudioVoice, setSettled, addOwnTake, pin, pinAll, dropTake, dropTakes, reject, setMood, heard, wish, performBy, moodsUsed, briefOf,
   }
 })

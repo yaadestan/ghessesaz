@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { EllipsisVertical, Split, SpellCheck, Timer, UserRoundPen, Volume2 } from '@lucide/vue'
+import { EllipsisVertical, Sparkles, Split, SpellCheck, Timer, UserRoundPen, Volume2 } from '@lucide/vue'
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { MOOD_IDS, MOODS } from '@/domain/story/mood'
 import { isSpeech, type Speech } from '@/domain/story/story'
+import { fa } from '../digits'
 import { openMenu } from '../menu/menu'
 import { MOOD_ICONS } from '../moodIcons'
 import { useDesk } from '../stores/desk'
+import { useImprove } from '../stores/improve'
 import { useProduction } from '../stores/production'
 import { usePronunciation } from '../stores/pronunciation'
 import { useStory } from '../stores/story'
@@ -18,6 +20,7 @@ const desk = useDesk()
 const production = useProduction()
 const pronunciation = usePronunciation()
 const menus = useMenus()
+const improve = useImprove()
 const bar = useTemplateRef<HTMLElement>('bar')
 const place = ref({ left: '0', top: '0' })
 const shown = ref(false)
@@ -73,6 +76,7 @@ function withWords(act: (line: Speech, picked: NonNullable<typeof desk.picked>) 
     <template v-else>
     <button v-if="!production.paid" type="button" :disabled="Boolean(pronunciation.hearing)" @click="withWords(menus.hear)"><Volume2 :size="18" aria-hidden="true" />{{ pronunciation.hearing ? 'صبر کن…' : 'بشنو' }}</button>
     <button type="button" title="Ctrl + K" @click="desk.correct(desk.picked!.from)"><SpellCheck :size="18" aria-hidden="true" />تلفظ و کشش</button>
+    <button v-for="{ cost } in desk.segment ? improve.priced([desk.segment]) : []" :key="cost" type="button" title="همین جمله را ElevenLabs بازی کند" @click="improve.show([desk.segment!])"><Sparkles :size="18" aria-hidden="true" />ElevenLabs ({{ fa(cost) }})</button>
     <i />
     <button v-for="mood in MOOD_IDS" :key="mood" type="button" class="icon" :aria-label="`این بخش ${MOODS[mood]}`" :title="MOODS[mood]" @click="withWords((now, { from, to }) => story.carve(now.id, from, to, { mood }))"><component :is="MOOD_ICONS[mood]" :size="19" aria-hidden="true" /></button>
     <i />

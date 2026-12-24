@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { AudioWaveform, CircleHelp, FileText, House, Keyboard, Redo2, SlidersHorizontal, Undo2, UsersRound } from '@lucide/vue'
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import AgentButton from '../agent/AgentButton.vue'
+import ChangerDialog from '../components/ChangerDialog.vue'
+import ImproveDialog from '../components/ImproveDialog.vue'
 import SameVoiceDialog from '../components/SameVoiceDialog.vue'
 import ThemeButton from '../components/ThemeButton.vue'
+import VoiceBrowser from '../components/VoiceBrowser.vue'
 import FinishDialog from '../finish/FinishDialog.vue'
 import LibraryDialog from '../library/LibraryDialog.vue'
 import PumpkinMark from '../scene/PumpkinMark.vue'
@@ -56,6 +60,7 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
       <button type="button" class="icon" :disabled="!story.canRedo" aria-label="انجام دوباره" title="انجام دوباره (Ctrl + Y)" @click="story.redo()"><Redo2 :size="20" aria-hidden="true" /></button>
       <button type="button" class="icon wide" aria-label="میان‌برهای کیبورد" title="میان‌برهای کیبورد (?)" @click="dialog?.show()"><Keyboard :size="20" aria-hidden="true" /></button>
       <button type="button" class="icon wide" aria-label="راهنما" title="راهنما" @click="emit('guide')"><CircleHelp :size="20" aria-hidden="true" /></button>
+      <AgentButton compact />
       <ThemeButton class="wide" />
       <ExportMenu />
     </header>
@@ -71,6 +76,9 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
     </nav>
     <ShortcutsDialog ref="dialog" />
     <SameVoiceDialog />
+    <ImproveDialog />
+    <ChangerDialog />
+    <VoiceBrowser />
     <FinishDialog />
     <LibraryDialog />
     <SoundEditor />

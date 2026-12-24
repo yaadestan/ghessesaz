@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useSettings } from '../stores/settings'
+import AccountCredit from './AccountCredit.vue'
 
 /** The user's own key of a paid service. */
 const { service = 'elevenlabs' } = defineProps<{ service?: 'elevenlabs' | 'fal' }>()
@@ -10,6 +11,7 @@ const settings = useSettings()
   <div class="key">
     <template v-if="service === 'elevenlabs'">
       <label>کلید API از ElevenLabs<input v-model.lazy="settings.elevenLabsKey" type="password" dir="ltr" autocomplete="off" placeholder="sk_…" /></label>
+      <AccountCredit />
       <p>کلید فقط در همین مرورگر می‌ماند و مستقیم به ElevenLabs فرستاده می‌شود. روی کامپیوتر مشترک آن را وارد نکن. خروجی پلن رایگان فقط برای کار غیرتجاری و با ذکر نام ElevenLabs است.</p>
     </template>
     <template v-else>

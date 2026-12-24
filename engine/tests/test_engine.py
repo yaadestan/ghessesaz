@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ghessesaz_engine.api import create_app
+from ghessesaz_engine.likeness import features
 from ghessesaz_engine.models import ModelStore, fetch
 
 
@@ -88,3 +89,22 @@ def test_a_new_version_of_the_page_is_seen_at_once(tmp_path, speaker):
     client = TestClient(create_app(ModelStore(tmp_path / "models", {}), speaker, tmp_path))
     assert client.get("/").headers["cache-control"] == "no-cache"
     assert "cache-control" not in client.get("/assets/a.js").headers
+
+
+def test_a_voice_becomes_a_direction(tmp_path):
+    class Printer:
+        def print(self, sound, rate):
+            assert rate == 24_000
+            return np.full(256, 1 / 16, np.float32) * np.sign(sound[0])
+
+    client = TestClient(create_app(ModelStore(tmp_path, {}), None, printer=Printer()))
+    answer = client.post("/api/likeness", content=np.ones(100, np.float32).tobytes())
+    assert np.frombuffer(answer.content, np.float32).tolist() == [1 / 16] * 256
+
+
+def test_the_loudness_of_the_bands_has_no_colour_of_its_own():
+    noise = np.random.default_rng(1).normal(0, 0.1, 24_000).astype(np.float32)
+    bands = features(noise, 24_000)
+    assert bands.shape == (98, 80)
+    assert abs(bands.mean(0)).max() < 1e-4
+    assert features(np.zeros(10, np.float32), 24_000).shape[1] == 80

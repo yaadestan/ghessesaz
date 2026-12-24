@@ -14,6 +14,7 @@ import { useProduction } from '../stores/production'
 import { useSameVoice } from '../stores/sameVoice'
 import { useSettings } from '../stores/settings'
 import { useStory } from '../stores/story'
+import AccountCredit from './AccountCredit.vue'
 import PlayButton from './PlayButton.vue'
 import StudioKey from './StudioKey.vue'
 
@@ -92,6 +93,7 @@ async function accept(offer: VoiceSample, remake = false) {
       <label class="text">چه بگوید؟ حدود چهار ثانیه، با همان حس<textarea v-model="text" rows="2" maxlength="160" /></label>
 
       <StudioKey v-if="!settings.elevenLabsKey.trim()" />
+      <AccountCredit v-else />
       <template v-if="voice.original && !voice.hired">
         <div class="actions">
           <label class="button"><FileUp :size="18" aria-hidden="true" />{{ longer ? longer.name : 'ضبط بلندتری از همین صدا دارم' }}<input type="file" accept="audio/*" @change="bring" /></label>

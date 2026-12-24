@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Hammer, Mic, RefreshCw, Sparkles, Square } from '@lucide/vue'
+import { AudioLines, Hammer, Mic, RefreshCw, Sparkles, Square } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { actingCost } from '@/application/castVoices'
 import { clipOf, validTakes } from '@/application/project'
@@ -19,7 +19,9 @@ import { MOOD_ICONS } from '../moodIcons'
 import LineWords from '../pronunciation/LineWords.vue'
 import WordEditor from '../pronunciation/WordEditor.vue'
 import WordPace from '../pronunciation/WordPace.vue'
+import { useChanger } from '../stores/changer'
 import { useDesk } from '../stores/desk'
+import { useImprove } from '../stores/improve'
 import { useRecorder } from '../stores/recorder'
 import { useSameVoice } from '../stores/sameVoice'
 import { useProduction } from '../stores/production'
@@ -37,7 +39,9 @@ const menus = useMenus()
 const sameVoice = useSameVoice()
 const recorder = useRecorder()
 const recording = computed(() => recorder.recording === props.segment.id)
-const nameOf = (take: Take) => `${take.voiceId === OWN_VOICE ? 'ضبط خودم' : 'برداشت'} ${fa(take.seed)}`
+const improve = useImprove()
+const changer = useChanger()
+const nameOf = (take: Take) => `${take.voiceId === OWN_VOICE ? 'ضبط خودم' : take.by ? 'ElevenLabs' : 'برداشت'} ${fa(take.seed)}`
 /** Pokka takes the feeling from a clip, so a mood without its own clip sounds like the closest one. */
 const sample = computed(() => (production.paid ? undefined : clipOf(story.project, props.line.speaker, props.line.mood)))
 const borrowed = computed(() => (sample.value && !story.project.tracks[props.line.speaker]?.steady && sample.value.mood !== props.line.mood && props.line.mood !== 'neutral' ? sample.value.mood : undefined))
@@ -100,6 +104,8 @@ async function direct() {
         <button v-if="takes.length" type="button" @click="production.more(segment)"><RefreshCw :size="18" aria-hidden="true" />چند برداشت دیگر</button>
         <button v-else type="button" class="primary" :disabled="Boolean(production.missing)" @click="production.makeOne(segment)"><Hammer :size="18" aria-hidden="true" />همین را بساز</button>
         <button type="button" :class="{ live: recording }" :disabled="Boolean(recorder.recording) && !recording" @click="recorder.toggle(segment)"><component :is="recording ? Square : Mic" :size="18" aria-hidden="true" />{{ recording ? 'پایان ضبط' : 'خودم می‌گویم' }}</button>
+        <button v-for="{ cost } in improve.priced([segment])" :key="cost" type="button" @click="improve.show([segment])"><Sparkles :size="18" aria-hidden="true" />این جمله با ElevenLabs ({{ fa(cost) }} واحد)</button>
+        <button type="button" @click="changer.show(segment)"><AudioLines :size="18" aria-hidden="true" />بازی خودم با صدای نقش…</button>
         <button v-if="pinned" type="button" class="bare" @click="story.pin(segment.id, undefined)">برنامه انتخاب کند</button>
       </div>
       <p v-if="recording" role="status">بگو: <b>{{ text }}</b></p>

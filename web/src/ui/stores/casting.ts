@@ -1,12 +1,15 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { clipsCost } from '@/application/castVoices'
+import { clipOf } from '@/application/project'
+import type { VoiceEar } from '@/application/settleVoices'
 import type { VoicePreview } from '@/application/ports'
 import { auditionLines, auditionText, type AuditionLine } from '@/domain/casting/audition'
 import { MOODS, type Mood } from '@/domain/story/mood'
 import { confirmed } from '../ask'
 import { fa } from '../digits'
-import { recognizer, studioCasting, voiceStudio } from '../services'
+import { recognizer, studioCasting, voiceEar } from '../services'
+import { useAccount } from './account'
 import { usePronunciation } from './pronunciation'
 import { useSettings } from './settings'
 import { useStory } from './story'
@@ -21,6 +24,7 @@ interface Offer extends VoicePreview {
 export const useCasting = defineStore('casting', () => {
   const settings = useSettings()
   const story = useStory()
+  const account = useAccount()
   const troupe = useTroupe()
   const pronunciation = usePronunciation()
   const busy = ref('')
@@ -30,8 +34,10 @@ export const useCasting = defineStore('casting', () => {
   const previews = shallowRef<Record<string, Offer[]>>({})
   const descriptions = ref<Record<string, string>>({})
 
-  const casting = () => studioCasting(settings.elevenLabsKey, pronunciation.own)
-  const describe = (character: string) => descriptions.value[character] ?? story.project.studioVoices[character]?.description ?? story.briefOf(character, 'neutral').description
+  const casting = (ear?: VoiceEar) => studioCasting(settings.elevenLabsKey, pronunciation.own, ear)
+  /** The words that the character's voice was designed from; a ready voice has none of ours. */
+  const designed = (character: string) => (story.project.studioVoices[character]?.name ? undefined : story.project.studioVoices[character]?.description)
+  const describe = (character: string) => descriptions.value[character] ?? designed(character) ?? story.briefOf(character, 'neutral').description
   /** What a new voice says: with every mood of the story its clips can be cut from it. */
   const linesOf = (character: string, moods: readonly Mood[]) => auditionLines(moods, (mood) => story.briefOf(character, mood))
   /** What a voice costs that only acts the story itself and needs no clips. */
@@ -41,11 +47,10 @@ export const useCasting = defineStore('casting', () => {
     story.moodsUsed(character).filter((mood) => !story.project.samples.some((s) => s.character === character && s.mood === mood && s.source !== 'bundled'))
   const clipCost = (character: string, moods: readonly Mood[]) => clipsCost(moods.map((mood) => story.briefOf(character, mood)))
 
-  /** The credit left in the ElevenLabs account; nothing when the key may not read it. */
-  const creditLeft = () => voiceStudio(settings.elevenLabsKey).usage().then(({ used, limit }) => limit - used, () => undefined)
   /** Nothing is spent before the user has seen how much. */
   async function agreed(question: string, cost: number, also = '', twice = true) {
-    const left = await creditLeft()
+    await account.refresh()
+    const { left } = account
     return confirmed(question, 'بساز', `حدود ${fa(cost)} کاراکتر از اعتبارت کم می‌شود${also}${left === undefined ? '' : `؛ الان ${fa(left)} کاراکتر داری`}.${twice ? ' تکه‌ای که اشتباه خوانده شود یک بار دیگر ساخته و حساب می‌شود.' : ''}`)
   }
 
@@ -71,11 +76,11 @@ export const useCasting = defineStore('casting', () => {
   }
 
   async function hire(character: string, preview: VoicePreview) {
+    const { project } = story
     const voice = await casting().hire(character, describe(character), preview)
-    story.project.studioVoices[character] = voice
     const { [character]: _, ...rest } = previews.value
     previews.value = rest
-    await story.save()
+    await story.setStudioVoice(character, voice, project)
   }
 
   /** The first voice that is offered, for a character without one. */
@@ -93,7 +98,7 @@ export const useCasting = defineStore('casting', () => {
     if (!voice) throw new Error(`برای «${character}» هنوز صدایی انتخاب نشده است`)
     for (const mood of moods) {
       busy.value = `ضبط صدای ${character}`
-      const { sample, spares } = await casting().record(character, mood, voice, story.briefOf(character, mood))
+      const { sample, spares } = await casting(await voiceEar()).record(character, mood, voice, story.briefOf(character, mood), clipOf(story.project, character, 'neutral')?.audio)
       await story.addSample(sample)
       await troupe.archive(sample, spares)
     }

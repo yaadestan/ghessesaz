@@ -30,6 +30,7 @@ MODELS = models_folder()
 _POKKA = "https://huggingface.co/bgub/pokka/resolve/main/pokka-q8"
 _TINYASR = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models"
 _TINYASR_CODE = "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/web"
+_WESPEAKER = "https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/resolve/main/voxceleb_resnet34_LM.onnx"
 # The page reads the TinyASR files from here too, and works without the internet afterwards.
 FILES = {
     "pokka/config.json": f"{_POKKA}/config.json",
@@ -40,8 +41,9 @@ FILES = {
     "tinyasr/silero_vad.onnx.gz": f"{_TINYASR}/silero_vad.onnx.gz",
     "tinyasr/fa.tzf.gz": f"{_TINYASR}/fa.tzf.gz",
     "pokka/model.safetensors": f"{_POKKA}/model.safetensors",
+    "wespeaker/voice.onnx": _WESPEAKER,
 }
-TOTAL_BYTES = 525_000_000  # about; for the progress bar
+TOTAL_BYTES = 552_000_000  # about; for the progress bar
 
 _STABLE_AUDIO = "https://huggingface.co/stabilityai/stable-audio-3-optimized/resolve/30cb2644da54bfa63275d1bc7f1fa67fc718680f"
 _STABLE_AUDIO_CODE = "https://raw.githubusercontent.com/Stability-AI/stable-audio-3/4007b6f2987bcb760626c2b4ae3e3541753984e9"

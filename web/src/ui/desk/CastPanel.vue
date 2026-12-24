@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AudioWaveform, MessagesSquare, EllipsisVertical, Settings2 } from '@lucide/vue'
+import { AudioWaveform, MessagesSquare, EllipsisVertical, Settings2, Sparkles } from '@lucide/vue'
 import { computed } from 'vue'
 import { describedSounds } from '@/application/makeSounds'
 import { sampleFor } from '@/domain/casting/casting'
@@ -10,6 +10,7 @@ import PlayButton from '../components/PlayButton.vue'
 import { fa } from '../digits'
 import { openMenu } from '../menu/menu'
 import { useDesk } from '../stores/desk'
+import { useImprove } from '../stores/improve'
 import { useProduction } from '../stores/production'
 import { useSettings } from '../stores/settings'
 import { useSounds } from '../stores/sounds'
@@ -23,6 +24,7 @@ const production = useProduction()
 const settings = useSettings()
 const sounds = useSounds()
 const menus = useMenus()
+const improve = useImprove()
 
 const cast = computed(() =>
   story.characters.map((name) => ({
@@ -57,6 +59,7 @@ const tagged = computed(() => !production.paid && story.project.entries.some((en
     <button type="button" class="maker" :aria-pressed="desk.subject === 'maker'" @click="desk.show('maker')"><Settings2 :size="20" aria-hidden="true" /><span>صداها را می‌سازد:<br /><b>{{ maker }}</b><br /><span class="quiet">عوض کن یا کلید بگذار</span></span></button>
 
     <button v-if="story.segments.length" type="button" class="maker" :aria-pressed="desk.subject === 'lines'" @click="desk.show('lines')"><MessagesSquare :size="20" aria-hidden="true" /><span>حرف‌های نقش‌ها:<br /><b>{{ production.running ? 'در حال ساخت…' : production.remaining.length ? `${fa(story.segments.length - production.remaining.length)} از ${fa(story.segments.length)} آماده است` : `هر ${fa(story.segments.length)} تا آماده است` }}</b><br /><span class="quiet">فهرست را ببین</span></span></button>
+    <button v-if="!production.paid && story.segments.length" type="button" class="maker" @click="improve.show()"><Sparkles :size="20" aria-hidden="true" /><span>بهتر کردن با ElevenLabs:<br /><b>{{ improve.proposals ? `${fa(improve.proposals)} جمله پیشنهاد می‌شود` : 'فعلاً پیشنهادی نیست' }}</b><br /><span class="quiet">قیمت را ببین؛ بی دکمه خرجی نیست</span></span></button>
     <button v-if="described.length" type="button" class="maker" :aria-pressed="desk.subject === 'sounds'" @click="desk.show('sounds')"><AudioWaveform :size="20" aria-hidden="true" /><span>صداهای صحنه و آهنگ:<br /><b>{{ sounds.working ? 'در حال ساخت…' : ready < described.length ? `${fa(ready)} از ${fa(described.length)} آماده است` : `هر ${fa(described.length)} تا آماده است` }}</b><br /><span class="quiet">فهرست را ببین</span></span></button>
     <div v-if="tagged" class="notice"><p>تگ‌های داخل [ ] را فقط ElevenLabs اجرا می‌کند. Pokka از رویشان می‌گذرد.</p></div>
     <div v-if="!production.paid && story.misread.length" class="notice">

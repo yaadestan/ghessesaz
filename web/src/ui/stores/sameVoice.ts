@@ -45,14 +45,17 @@ export const useSameVoice = defineStore('sameVoice', () => {
   const line = (character: string, mood: Mood) => readable(story.briefOf(character, mood).script)
 
   const casting = () => studioCasting(settings.elevenLabsKey, pronunciation.own)
-  async function copyOf(clip: VoiceSample, longer: Samples | undefined): Promise<string> {
+  /** The voice of the studio that is a copy of this clip; it is made the first time. */
+  async function copyOf(clip: VoiceSample, longer?: Samples, onStep: (what: string) => void = (what) => (busy.value = what)): Promise<string> {
     const key = await fingerprint(clip.audio)
     if (copies.value[key] && !longer) return copies.value[key]
-    busy.value = longer ? 'فرستادن ضبط به ElevenLabs' : 'آماده کردن چند جمله با همین صدا، تا ElevenLabs آن را خوب بشناسد'
+    onStep(longer ? 'فرستادن ضبط به ElevenLabs' : 'آماده کردن چند جمله با همین صدا، تا ElevenLabs آن را خوب بشناسد')
     const recording = longer ?? (await recordingOf(clip, Object.values(story.project.takes).flat(), (text) => pronunciation.say(text, [], clip)))
-    busy.value = 'ElevenLabs دارد صدا را یاد می‌گیرد'
+    onStep('ElevenLabs دارد صدا را یاد می‌گیرد')
     return (copies.value[key] = await casting().copy(clip.character, recording))
   }
+  /** The user removed the copy from their account. */
+  const forgetCopy = async (clip: VoiceSample) => void delete copies.value[await fingerprint(clip.audio)]
 
   /** One more offer. `longer` is a longer recording of the same voice, if the user has one. */
   async function make(text: string, longer?: Samples) {
@@ -69,7 +72,7 @@ export const useSameVoice = defineStore('sameVoice', () => {
       const { sample: offer, spares } = await act().catch(async (problem: unknown) => {
         // The user removed the copy from the account: it is made again.
         if (!(problem instanceof VoiceGone) || hired.value) throw problem
-        delete copies.value[await fingerprint(clip.audio)]
+        await forgetCopy(clip)
         return act()
       })
       if (subject.value === wanted) offers.value = [...offers.value, offer]
@@ -87,5 +90,5 @@ export const useSameVoice = defineStore('sameVoice', () => {
     subject.value = undefined
   }
 
-  return { subject, original, hired, busy, error, offers, open, close: () => (subject.value = undefined), line, make, accept }
+  return { subject, original, hired, busy, error, offers, open, close: () => (subject.value = undefined), line, make, accept, copyOf, forgetCopy }
 })

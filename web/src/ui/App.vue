@@ -2,7 +2,10 @@
 import { BookA, CircleHelp, CodeXml, House, LibraryBig, Theater } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import type { PromptWishes } from '@/domain/story/promptWishes'
+import AgentButton from './agent/AgentButton.vue'
+import { useAgent } from './agent/useAgent'
 import AskDialog from './components/AskDialog.vue'
+import CleanDialog from './components/CleanDialog.vue'
 import ThemeButton from './components/ThemeButton.vue'
 import DeskPage from './desk/DeskPage.vue'
 import GuidePage from './GuidePage.vue'
@@ -22,6 +25,7 @@ type Page = 'home' | 'new' | 'desk' | 'source' | 'library' | 'words' | 'guide'
 const story = useStory()
 const settings = useSettings()
 const keep = useKeep()
+const agent = useAgent()
 const { playing, stop } = usePlayer()
 const page = ref<Page>('home')
 const begins = ref<PromptWishes['task']>('write')
@@ -49,6 +53,7 @@ onMounted(async () => {
   await Promise.all([story.openLatest(), settings.findEngine()])
   follow()
   if (settings.engineFound) void keep.start()
+  if (settings.engineFound) agent.connect()
 })
 </script>
 
@@ -60,6 +65,7 @@ onMounted(async () => {
       <nav aria-label="بخش‌ها">
         <button v-for="([name, icon], id) in PLACES" :key="id" type="button" class="bare" :aria-current="page === id ? 'page' : undefined" @click="show(id)"><component :is="icon" :size="19" aria-hidden="true" /><span>{{ name }}</span></button>
       </nav>
+      <AgentButton />
       <ThemeButton />
       <button v-if="page !== 'home' && story.project.entries.length" type="button" class="back" aria-label="استودیو" title="استودیو" @click="show('desk')"><Theater :size="19" aria-hidden="true" /><span>استودیو</span></button>
     </header>
@@ -78,6 +84,7 @@ onMounted(async () => {
     </footer>
   </div>
   <AskDialog />
+  <CleanDialog />
   <ContextMenu />
 </template>
 

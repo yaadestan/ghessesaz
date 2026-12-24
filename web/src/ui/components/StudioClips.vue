@@ -8,6 +8,7 @@ import { useCasting } from '../stores/casting'
 import { useProduction } from '../stores/production'
 import { useSettings } from '../stores/settings'
 import { useStory } from '../stores/story'
+import AccountCredit from './AccountCredit.vue'
 import PlayButton from './PlayButton.vue'
 import StudioKey from './StudioKey.vue'
 
@@ -34,6 +35,7 @@ const pending = computed(() => casting.pending(character))
     <p v-else class="quiet">ElevenLabs فقط نمونهٔ هر لحن را بازی می‌کند. حرف‌های قصه را Pokka رایگان از روی همین نمونه‌ها می‌گوید. هر چه این‌جا ساخته شود، با نسخه‌های دیگرش، در کتابخانه می‌ماند.</p>
     <StudioKey v-if="!settings.elevenLabsKey.trim()" />
     <template v-else>
+      <AccountCredit />
       <label>این صدا چه جور باشد؟ (انگلیسی بهتر است)<textarea dir="ltr" rows="4" :value="casting.describe(character)" @change="casting.descriptions[character] = ($event.target as HTMLTextAreaElement).value" /></label>
       <p v-if="refused.length" class="warn">ElevenLabs به احتمال زیاد این توصیف را به خاطر «{{ refused.join('، ') }}» نمی‌پذیرد. به جایش گویندهٔ بزرگسال را توصیف کن، مثلاً: <bdi dir="ltr">An Iranian woman in her twenties, an animation voice actress…</bdi></p>
       <button type="button" :class="{ primary: !hired && !previews.length }" :disabled="Boolean(casting.busy)" @click="casting.design(character)"><Sparkles :size="18" aria-hidden="true" />{{ hired || previews.length ? 'سه صدای دیگر پیشنهاد بده' : 'سه صدا پیشنهاد بده' }}</button>

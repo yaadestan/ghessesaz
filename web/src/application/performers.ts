@@ -1,12 +1,12 @@
 import type { Samples } from '@/domain/audio/signal'
-import { directed } from '@/domain/casting/voiceBrief'
+import { directed, type Direction } from '@/domain/casting/voiceBrief'
 import { spokenText, type Segment } from '@/domain/production/segment'
 import { actedText, plainText } from '@/domain/story/delivery'
 import { respell } from '@/domain/text/lexicon'
 import { pokkaText } from '@/domain/text/phonemes'
 import { heardText, type Dictionary } from './dictionary'
 import type { OnProgress, SpeechModel, VoiceLatents, VoiceStudio } from './ports'
-import { clipOf, type Project } from './project'
+import { clipOf, spokenFrom, type Project } from './project'
 
 /** Whoever speaks the segments of a story. Listening, choosing and mixing are the same for all of them. */
 export abstract class Performer {
@@ -28,7 +28,7 @@ export abstract class Performer {
 
 /** Speaks with the reference clips of the characters. */
 export class ClipPerformer extends Performer {
-  private readonly voices = new Map<string, VoiceLatents>()
+  private readonly voices = new WeakMap<Samples, VoiceLatents>()
 
   constructor(private readonly speech: SpeechModel, dictionary: () => Dictionary) {
     super(dictionary)
@@ -41,11 +41,18 @@ export class ClipPerformer extends Performer {
   async perform(project: Project, segment: Segment, seed: number): Promise<Samples> {
     const sample = clipOf(project, segment.speaker, segment.mood)
     if (!sample) throw new Error(`«${segment.speaker}» صدای نمونه ندارد`)
-    const voice = this.voices.get(sample.id) ?? (await this.speech.encodeVoice(sample.audio))
-    this.voices.set(sample.id, voice)
+    const clip = spokenFrom(project, sample)
+    const voice = this.voices.get(clip) ?? (await this.speech.encodeVoice(clip))
+    this.voices.set(clip, voice)
     const text = pokkaText(spokenText(respell(plainText(segment.text), this.dictionary, segment.said), segment.mood))
     return this.speech.speak({ text, voice, seed })
   }
+}
+
+/** What a paid studio is sent for a segment; its length is the price in credits. */
+export function actingScript({ speaker: _, id, text, mood, said }: Segment, wishes: Project['wishes'], dictionary: Dictionary): Direction {
+  // A sound that the line itself gives a word comes before the dictionary.
+  return directed(spokenText(respell(actedText(text), dictionary, said), mood), mood, wishes[id])
 }
 
 /** Has a paid studio act the whole story with the voices it made for the characters. */
@@ -59,8 +66,6 @@ export class StudioPerformer extends Performer {
   async perform(project: Project, segment: Segment): Promise<Samples> {
     const voice = project.studioVoices[segment.speaker]
     if (!voice) throw new Error(`«${segment.speaker}» در ElevenLabs صدا ندارد`)
-    // A sound that the line itself gives a word comes before the dictionary.
-    const text = spokenText(respell(actedText(segment.text), this.dictionary, segment.said), segment.mood)
-    return this.studio.act(voice.id, directed(text, segment.mood, project.wishes[segment.id]))
+    return this.studio.act(voice.id, actingScript(segment, project.wishes, this.dictionary))
   }
 }

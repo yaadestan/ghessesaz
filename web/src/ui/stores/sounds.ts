@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { makeSounds, soundsToMake, type SoundJob } from '@/application/makeSounds'
 import type { SoundGenerator, SoundRequest } from '@/application/ports'
-import { CREDITS_A_SECOND, FAL_CENTS, MAKER_TAGS } from '@/domain/library/soundMakers'
+import { CREDITS_A_SECOND, FAL_CENTS, MAKER_TAGS, MUSIC_DOLLARS } from '@/domain/library/soundMakers'
 import { confirmed } from '../ask'
 import { fa } from '../digits'
 import { engineSounds, soundGenerator } from '../services'
@@ -26,8 +26,9 @@ export const useSounds = defineStore('sounds', () => {
     if (settings.soundMaker === 'computer') return 'رایگان و بدون اینترنت، روی همین کامپیوتر.'
     if (settings.soundMaker === 'fal') return `حدود ${fa(Math.ceil(requests.length * FAL_CENTS))} سنت از اعتبار fal.ai تو کم می‌شود.`
     const credits = requests.filter(({ kind }) => kind !== 'music').reduce((sum, { seconds }) => sum + seconds * CREDITS_A_SECOND, 0)
-    const music = requests.some(({ kind }) => kind === 'music')
-    return [credits && `حدود ${fa(Math.round(credits))} واحد از اعتبار ElevenLabs تو کم می‌شود.`, music && `${credits ? 'آهنگ هم' : 'آهنگ'} از اعتبار ElevenLabs کم می‌کند؛ مقدارش به پلنت بستگی دارد.`].filter(Boolean).join(' ')
+    const music = requests.filter(({ kind }) => kind === 'music').reduce((sum, { seconds }) => sum + seconds, 0)
+    const cents = Math.max(1, Math.round((music / 60) * MUSIC_DOLLARS * 100))
+    return [credits && `حدود ${fa(Math.round(credits))} واحد از اعتبار ElevenLabs تو کم می‌شود.`, music && `آهنگ از اعتبار ElevenLabs کم می‌کند، حدود ${fa(cents)} سنت (به پلنت بستگی دارد).`].filter(Boolean).join(' ')
   }
 
   /** The chosen maker, ready to work; nothing when the user does not want its download. */

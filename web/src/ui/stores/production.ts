@@ -2,12 +2,14 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowReactive } from 'vue'
 import { actingCost } from '@/application/castVoices'
 import { EFFORTS, StoryProduction } from '@/application/produceStory'
-import { outdatedTakes, validTakes } from '@/application/project'
+import { unsettled, type VoiceSettler } from '@/application/settleVoices'
+import { MOODS } from '@/domain/story/mood'
+import { clipOf, outdatedTakes, spokenFrom, validTakes, type Project } from '@/application/project'
 import { remedy, type Complaint } from '@/domain/production/revision'
 import type { Segment } from '@/domain/production/segment'
 import type { Take } from '@/domain/production/take'
 import { fa } from '../digits'
-import { clipPerformer, productionWith, recognizer, studioPerformer } from '../services'
+import { clipPerformer, productionWith, recognizer, studioPerformer, voiceEar, voiceSettler } from '../services'
 import { useCasting } from './casting'
 import { useLibrary } from './library'
 import { usePronunciation } from './pronunciation'
@@ -28,6 +30,8 @@ export const useProduction = defineStore('production', () => {
   const startedAt = ref(0)
   let stopper: AbortController | undefined
   let run: Promise<void> | undefined
+  /** The story that the run makes; the user may open another one meanwhile. */
+  let runsFor = ''
   /** What is made in this run, in order. It can grow while it is worked through. */
   const queue = shallowReactive<Segment[]>([])
   const place = computed(() => queue.findIndex(({ id }) => id === working.value))
@@ -56,13 +60,30 @@ export const useProduction = defineStore('production', () => {
 
   /** Makes these. While others are being made, they are next in line. */
   function make(segments: () => readonly Segment[]): Promise<void> {
+    if (run && runsFor !== story.project.id) {
+      // Lines of another story wait for this run, and are made only if that story is still open then.
+      const theirs = story.project.id
+      return run.then(() => (story.project.id === theirs ? make(segments) : undefined))
+    }
     if (run) {
       const added = segments().filter(({ id }) => !waiting.value.has(id))
       queue.splice(place.value + 1, 0, ...added)
       total.value += added.length
       return run
     }
+    runsFor = story.project.id
     return (run = work(segments).finally(() => (run = undefined)))
+  }
+  /** Before a character speaks for the first time, the program looks for the sound that the model can keep to. */
+  async function settle(settler: VoiceSettler, project: Project, segment: Segment, signal: AbortSignal) {
+    for (const clip of unsettled(project, [segment])) {
+      loading.value = { what: `صدای ${clip.character} (${MOODS[clip.mood]}) تا همه‌جا یک نفر بماند`, share: 0 }
+      const calm = clipOf(project, clip.character, 'neutral')
+      const sound = await settler.settle(clip, calm && calm !== clip ? { clip: calm.audio, settled: spokenFrom(project, calm) } : undefined, signal, (share) => (loading.value = { ...loading.value!, share }))
+      if (signal.aborted) return
+      // Where nothing better was found, the clip itself stays, and it is not looked for again.
+      await story.setSettled(clip, sound ?? clip.audio, project)
+    }
   }
   async function work(segments: () => readonly Segment[]) {
     stopper = new AbortController()
@@ -70,28 +91,36 @@ export const useProduction = defineStore('production', () => {
     error.value = ''
     done.value = 0
     const { project } = story
-    const performer = paid.value ? studioPerformer(settings.elevenLabsKey, () => pronunciation.own) : clipPerformer(settings.speechPlace, () => pronunciation.own)
+    const studio = paid.value
+    const open = () => story.project.id === project.id
+    const asked_for = segments()
+    const performer = studio ? studioPerformer(settings.elevenLabsKey, () => pronunciation.own) : clipPerformer(settings.speechPlace, () => pronunciation.own)
     try {
       await prepare('تشخیص گفتار TinyASR', (progress) => recognizer().prepare(progress))
-      if (paid.value) {
-        for (const character of unhired([...queue, ...segments()])) {
-          if (signal.aborted) return
+      if (studio) {
+        for (const character of unhired([...queue, ...asked_for])) {
+          // A voice is made from the script that is open.
+          if (signal.aborted || !open()) return
           await prepare(`صدای ${character} در ElevenLabs`, () => casting.hireFirst(character))
         }
       } else await prepare('مدل گفتار Pokka', (progress) => performer.prepare(progress))
       const asked = queue.map(({ id }) => id)
-      queue.push(...segments().filter(({ id }) => !asked.includes(id)))
+      // Read again for what changed while the model loaded, unless that would be another story's.
+      queue.push(...(open() ? segments() : asked_for).filter(({ id }) => !asked.includes(id)))
       total.value = queue.length
       startedAt.value = Date.now()
       // Lines that were added while the voices were made can have a speaker of their own.
-      if (paid.value) for (const character of unhired(queue)) await casting.hireFirst(character)
-      await productionWith(performer).run(project, queue, paid.value ? EFFORTS.paid : EFFORTS[settings.care], {
-        onSegment: (segment) => {
+      if (studio) for (const character of unhired(queue)) if (open()) await casting.hireFirst(character)
+      const ear = studio ? undefined : await voiceEar()
+      const settler = ear && voiceSettler(settings.speechPlace, ear)
+      await productionWith(performer, ear).run(project, queue, studio ? EFFORTS.paid : EFFORTS[settings.care], {
+        onSegment: async (segment) => {
+          if (settler) await settle(settler, project, segment, signal)
           loading.value = undefined
           working.value = segment.id
         },
         onTakes: async (segment, takes) => {
-          await story.setTakes(segment.id, takes)
+          await story.setTakes(segment.id, takes, project)
           done.value++
         },
       }, signal)
@@ -117,7 +146,7 @@ export const useProduction = defineStore('production', () => {
   const makeStory = () => makeSome(() => remaining.value, 'قصه را با ElevenLabs بسازم؟')
   /** Takes go out of the story. What ElevenLabs said was paid for, so it stays in the library. */
   async function retire({ id, speaker, text, mood }: Segment, takes: readonly Take[]) {
-    for (const take of takes) if (take.voiceId === story.project.studioVoices[speaker]?.id) await library.archive(take.audio, { name: `${speaker}: ${text}`.slice(0, 60), kind: 'voice', mood, tags: [speaker, 'ElevenLabs'] })
+    for (const take of takes) if (take.by || take.voiceId === story.project.studioVoices[speaker]?.id) await library.archive(take.audio, { name: `${speaker}: ${text}`.slice(0, 60), kind: 'voice', mood, tags: [speaker, 'ElevenLabs'] })
     if (takes.length) await story.dropTakes(id, takes.map(({ seed }) => seed))
   }
   async function remake(asked: readonly Segment[]) {
@@ -154,7 +183,7 @@ export const useProduction = defineStore('production', () => {
         await again(segment)
         found = better()
       }
-      if (found) await story.pin(segment.id, found.seed)
+      if (found && story.segments.some(({ id }) => id === segment.id)) await story.pin(segment.id, found.seed)
     },
     /** Makes the finished lines again, for example after a word in them got another pronunciation. */
     remake,

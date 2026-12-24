@@ -1,5 +1,5 @@
 import { median, RATE, type Samples } from '@/domain/audio/signal'
-import type { Credit } from '@/domain/library/asset'
+import { creditLine, type Credit } from '@/domain/library/asset'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
 import { combined } from '@/domain/production/effects'
 import { polished } from '@/domain/production/polish'
@@ -19,6 +19,8 @@ import { edited, shapedSound, type Edited, type Made } from './editSound'
 export interface StudioVoice {
   id: string
   description: string
+  /** Of a ready voice that was chosen from a list. */
+  name?: string
 }
 
 export interface ProjectSummary {
@@ -35,6 +37,8 @@ export interface Project extends ProjectSummary {
   /** How the script wants its voices and its music. */
   notes: Notes
   samples: VoiceSample[]
+  /** What the speech model speaks from in place of a clip, by the clip: see settleVoices.ts. */
+  settled?: Record<string, Samples>
   studioVoices: Record<string, StudioVoice>
   /** The sounds of the scenes and of their backgrounds, by entry. */
   cueSounds: Record<string, Samples>
@@ -92,6 +96,9 @@ export const newProject = (id: string): Project => ({
 /** The clip that a character speaks a mood from. */
 export const clipOf = ({ samples, tracks }: Project, speaker: string, mood: Mood) => sampleFor(samples, speaker, tracks[speaker]?.steady ? 'neutral' : mood)
 
+/** The sound that the speech model copies for a clip. */
+export const spokenFrom = ({ settled }: Pick<Project, 'settled'>, clip: VoiceSample) => settled?.[clip.id] ?? clip.audio
+
 const VOICE: Record<PerformerName, (project: Project, segment: Segment) => string | undefined> = {
   pokka: (project, { speaker, mood }) => clipOf(project, speaker, mood)?.id,
   elevenlabs: (project, { speaker }) => project.studioVoices[speaker]?.id,
@@ -114,12 +121,20 @@ export function validTakes(project: Project, segment: Segment): Take[] {
 
 /**
  * What goes once a segment was made again: every earlier take of its voice, not only the one in use. The others were made with it,
- * so they have the same wrong pronunciation and could be chosen next. What the user said stays, unless that was in use. Nothing goes without a newer take.
+ * so they have the same wrong pronunciation and could be chosen next. What the user said or paid for stays, unless it was in use.
+ * Nothing goes without a newer take.
  */
 export function outdatedTakes(project: Project, segment: Segment, before: readonly Take[], used: Take | undefined): Take[] {
   const last = Math.max(0, ...before.map(({ seed }) => seed))
   const now = validTakes(project, segment)
-  return now.some(({ seed }) => seed > last) ? now.filter((take) => take.seed <= last && (take.voiceId !== OWN_VOICE || take.seed === used?.seed)) : []
+  return now.some(({ seed }) => seed > last) ? now.filter((take) => take.seed <= last && ((take.voiceId !== OWN_VOICE && !take.by) || take.seed === used?.seed)) : []
+}
+
+/** A paid take is used when it was asked for, so that undoing gives back what was there; alone, it is used anyway. */
+function inQuestion(project: Project, segment: Segment): Take[] {
+  const takes = validTakes(project, segment)
+  const free = takes.filter(({ by, seed }) => !by || seed === project.pins[segment.id])
+  return free.length ? free : takes
 }
 
 /** The take of every finished segment, chosen voice by voice. */
@@ -131,7 +146,7 @@ export function chosenTakes(project: Project): Map<string, Take> {
     let near: number | undefined
     // The calm voice comes first: the other moods are chosen to fit it.
     for (const [, segments] of [...voices].sort(([a], [b]) => Number(b === calm) - Number(a === calm))) {
-      const found = chooseTakes(segments.map((s) => ({ segmentId: s.id, takes: validTakes(project, s), pinned: project.pins[s.id] })), near)
+      const found = chooseTakes(segments.map((s) => ({ segmentId: s.id, takes: inQuestion(project, s), pinned: project.pins[s.id] })), near)
       for (const [id, take] of found) chosen.set(id, take)
       const pitches = [...found.values()].flatMap(({ traits }) => traits.pitch ?? [])
       if (pitches.length) near ??= median(pitches)
@@ -154,12 +169,13 @@ function startOf(sound: Samples, length: number): Samples {
   return known.get(size)!
 }
 /** A take after the usual work of a studio, unless the user wants it as it came. */
-function studioSound({ samples, finish }: Project, { audio, voiceId }: Take): Samples {
+function studioSound({ samples, settled, finish }: Project, { audio, voiceId, by }: Take): Samples {
   if (finish.raw) return audio
   const clip = samples.find(({ id }) => id === voiceId)
   const calms = samples.filter(({ mood }) => mood === 'neutral')
   const calm = clip && calms.find(({ character }) => character === clip.character)
-  return polished(audio, calm && { clip: clip.audio, calm: calm.audio, cast: calms.map((one) => one.audio) })
+  // A paid take was not made from the clip: it is brought straight to the colour of the calm voice.
+  return polished(audio, calm && { clip: by ? calm.audio : spokenFrom({ settled }, clip), calm: calm.audio, cast: calms.map((one) => one.audio) })
 }
 const isScore = (id: string): id is Score => (SCORES as readonly string[]).includes(id)
 /** A sound of the story as it was made: the chosen take, a sound of the scene, a background, or a piece of music by its place. */
@@ -242,6 +258,9 @@ export function creditsOf({ credits, entries, samples, ...project }: Project): C
   const used = Object.entries(credits).flatMap(([place, credit]) => (inUse.has(place) ? [credit] : []))
   return [...new Map(used.map((credit) => [credit.page ?? credit.title, credit])).values()]
 }
+
+/** The list of makers as a text file for the user. */
+export const creditsText = (project: Project) => `صداهای «${project.title}»\n\n${creditsOf(project).map(creditLine).join('\n')}\n`
 
 export function mixProject(project: Project): Samples {
   const clips = clipsOf(project)

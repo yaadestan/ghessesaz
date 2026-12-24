@@ -1,5 +1,6 @@
 import { hisses, measureVoice, noiseFloor, toneColour } from '../audio/acoustics'
 import { levels, RATE, seconds, trim, type Samples } from '../audio/signal'
+import { SAME_CLIP } from './likeness'
 import type { Mood } from '../story/mood'
 
 export type SampleSource = 'recorded' | 'uploaded' | 'elevenlabs' | 'bundled' | 'library'
@@ -11,6 +12,8 @@ export interface VoiceSample {
   mood: Mood
   source: SampleSource
   audio: Samples
+  /** How much it is like the calm clip of the same character, when the program could tell. */
+  likeness?: number
 }
 
 /** The speech model hears the first five seconds only. */
@@ -30,10 +33,16 @@ function portraitOf(clip: Samples) {
 /** The usual pitch of a clip, in semitones. */
 export const pitchOf = (clip: Samples) => portraitOf(clip).pitch
 /** Whether the clip of a mood may sound like another person than the calm clip of the same character. */
-export function isStranger(clip: Samples, calm: Samples): boolean {
+export function isStranger({ audio: clip, likeness }: Pick<VoiceSample, 'audio' | 'likeness'>, calm: Samples): boolean {
+  if (likeness !== undefined) return likeness < SAME_CLIP
+  const { pitch, tone } = differenceOf(clip, calm)
+  return tone > LIKE.tone || (pitch !== undefined && Math.abs(pitch) > LIKE.pitch)
+}
+/** How far a sound is from the calm clip: semitones higher, and dB of tone colour. */
+export function differenceOf(clip: Samples, calm: Samples): { pitch?: number; tone: number } {
   const [one, other] = [portraitOf(clip), portraitOf(calm)]
   const tone = one.tone.reduce((sum, x, i) => sum + Math.abs(x - other.tone[i]!), 0) / one.tone.length
-  return tone > LIKE.tone || (one.pitch !== undefined && other.pitch !== undefined && Math.abs(one.pitch - other.pitch) > LIKE.pitch)
+  return { tone, ...(one.pitch !== undefined && other.pitch !== undefined && { pitch: one.pitch - other.pitch }) }
 }
 
 /** Trims the silence and ends a long clip at its quietest moment after 3.5 s, not in the middle of a word. */

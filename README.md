@@ -69,6 +69,7 @@
 | --- | --- | --- |
 | متن به گفتار و تقلید صدا | [Pokka 1.0](https://huggingface.co/bgub/pokka)، نسخهٔ q8 | Apache-2.0 |
 | بررسی برداشت‌ها (گفتار به متن) | [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) تلگرام، مدل فارسی | GPL-3.0 |
+| تشخیص یکی بودن صداها | [WeSpeaker](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM)، مدل ResNet34 | CC BY 4.0 |
 | صدای نمونه، اجرای کل قصه، افکت و آهنگ (اختیاری) | ElevenLabs: `eleven_ttv_v3`، `eleven_v4`، `eleven_text_to_sound_v3` و `music_v2_5` | سرویس پولی |
 | صفحه | TypeScript، Vue 3، Pinia، Vite، IndexedDB، Web Worker | |
 | Pokka در مرورگر | Rust، WebAssembly، WebGPU ([browser-engine](browser-engine)) | Apache-2.0 |
@@ -84,6 +85,10 @@
 - صداهای آماده ساختگی‌اند و از خروجی مدل ZONOS3-Small بریده شده‌اند. قصه‌های نمونه را Pokka 1.0 با همین صداها خوانده است.
 - ساختن حس تازه از همان صدا، آهنگ و افکت با ElevenLabs هنوز با کلید واقعی آزموده نشده است.
 - کشش زیاد یک کلمه می‌تواند صدا را کمی مصنوعی کند.
+
+## دستیار هوشمند (MCP)
+
+Claude Code، Claude Desktop، Cursor، Codex و دستیارهای دیگر می‌توانند داخل برنامه قصه بسازند: متن، نقش‌ها، صداها، تلفظ، ساخت صدا، بررسی کیفیت، صدای صحنه، تایم‌لاین و خروجی. برنامه را اجرا کن، دکمهٔ ربات را بزن، اجازه بده و دستور آماده را در دستیار بگذار. هر کاری جلوی چشمت انجام می‌شود و برمی‌گردد. خرج کردن اعتبار و پاک کردن را خودت تأیید می‌کنی. متن قصه برای سرویس همان دستیار فرستاده می‌شود. جزئیات: [docs/mcp.md](docs/mcp.md)
 
 ## حریم خصوصی و استفادهٔ درست
 

@@ -99,11 +99,11 @@ function show(added: readonly Asset[]) {
   if (added.some((asset) => asset.kind !== kind.value)) kind.value = library.wish?.kind
   picked.value = added.map(({ id }) => id)
 }
-/** What was just made comes first in the library, and is heard. */
-function made() {
+/** What was just made comes first in the library, and is heard; several versions are all chosen. */
+function made(count: number) {
   const newest = library.assets[0]
   if (!newest) return
-  show([newest])
+  show(library.assets.slice(0, count))
   void listen(newest)
 }
 const chooseFiles = (event: Event) => {

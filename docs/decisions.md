@@ -21,8 +21,10 @@
 | The Windows program is an icon beside the clock and a browser window in app mode (the default browser, else Edge), not a web view | Stories are in the browser's IndexedDB. A web view (pywebview, Electron) has storage of its own, so everyone who made stories in the browser would see an empty library. Downloads, the microphone and file inputs also work as they already do. |
 | The port never changes by itself | The browser keeps the stories under the address, port included. A taken port is told to the user. |
 | The icon beside the clock is made with ctypes | A menu of three items needs no library (pystray would add Pillow). |
+| Voices are told apart by a speaker model in the engine (WeSpeaker, 26 MB) | Pitch and tone colour let through takes that a listener called another person; the speaker prints agreed with the listener. In the page alone, pitch is still used. |
 | The loudspeaker is woken before a sound | Wireless ones sleep when it is quiet and swallow the first half second. |
 | An overlap is kept on the line, not in the `Edit` of its segment | An edit is keyed by the segment's text, so new words would lose it. It is said as «jumps in by so many seconds» or «together», so it stays right when a line is made again. |
 | Seconds of an overlap count from where the earlier voice falls silent | Takes end with a little silence; counted from the end of the file, a short overlap would not be heard. |
 | Where voices meet, the sounds themselves are shaped in the timeline | The interrupted voice gives way by 6 dB, and a limiter keeps the sum under -2 dB, so the player, every file and the exported tracks are the same without clipping. |
 | M4B chapters are written by the program into what `mediabunny` makes | It writes no chapters. Players read either a chapter text track or Nero's `chpl` list, so both are written. |
+| AI assistants act through the open studio page; the engine only passes their calls on ([mcp.md](mcp.md)) | The stories live in the browser, and the user sees and can undo what is done. |

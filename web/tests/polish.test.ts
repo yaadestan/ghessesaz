@@ -58,8 +58,8 @@ describe('the studio work on a take', () => {
 })
 
 it('a clip far from the calm one is probably somebody else', () => {
-  expect(isStranger(voice(3, 220), voice(3, 200))).toBe(false)
-  expect(isStranger(voice(3, 330), voice(3, 200))).toBe(true)
+  expect(isStranger({ audio: voice(3, 220) }, voice(3, 200))).toBe(false)
+  expect(isStranger({ audio: voice(3, 330) }, voice(3, 200))).toBe(true)
 })
 
 describe('the pace of a line', () => {

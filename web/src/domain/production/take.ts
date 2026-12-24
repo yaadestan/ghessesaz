@@ -1,5 +1,6 @@
 import { hisses, measureVoice, type VoiceTraits } from '../audio/acoustics'
 import { seconds, type Samples } from '../audio/signal'
+import { SAME_VOICE } from '../casting/likeness'
 import { letters, similarity } from '../text/persian'
 
 /** In place of a voice, for a line that the user said and recorded. */
@@ -17,6 +18,10 @@ export interface Take {
   /** Its length against what the text needs: 1 is natural. */
   pace: number
   traits: VoiceTraits
+  /** How much it is like the voice it was made from, when the program could tell. */
+  likeness?: number
+  /** A paid studio acted it for a story that the free model speaks; `voiceId` is then the clip it stands in for. */
+  by?: 'elevenlabs'
 }
 
 const LETTERS_A_SECOND = 11
@@ -49,6 +54,7 @@ export function flaws(take: Take): number {
     Math.abs(Math.log2(take.pace)) * 1.5 +
     pitchDrift * 0.5 +
     toneDrift * 0.4 +
+    Math.max(0, SAME_VOICE + 0.2 - (take.likeness ?? 1)) * 25 +
     (pitch === undefined ? 2 : 0)
   )
 }

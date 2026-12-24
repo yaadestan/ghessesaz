@@ -112,29 +112,39 @@ export const useSound = defineStore('sound', () => {
   const finishing = ref(false)
   const chapters = computed(() => chaptersOf(clips.value, backing.value, project.value.edits, length.value, project.value.title))
   /** The page is one file with the sound and the text that goes along; the video shows the words while they are said. */
-  async function save(format: keyof typeof ENDINGS, shape: Shape = 'tall') {
+  async function fileOf(format: keyof typeof ENDINGS, shape: Shape = 'tall'): Promise<Blob> {
+    const finished = clipsOf(story.project)
+    const under = backingOf(story.project, finished)
+    const { title, edits, finish: { author, cover, loudness } } = story.project
+    const lines = saidLines(finished, under)
+    const chapters = chaptersOf(finished, under, edits, lengthOf(finished, under) / RATE, title)
+    const tags = { title, author, cover, chapters, text: lines.map(({ speaker, text }) => `${speaker}: ${text}`).join('\n') }
+    const file = await render(format === 'page' ? 'mp3' : format === 'video' ? 'wav' : format, finished, under, { loudness: LOUDNESS[loudness], tags }, (share) => (rendering.value = { format, share }))
+    if (format === 'page') return new Blob([readAlongPage({ title, author, cover, chapters, lines, sound: await asAddress(file) })], { type: 'text/html' })
+    if (format === 'video') return storyVideo({ shape, title, cover: cover ?? (await drawnCover(title, author)), sound: file, captions: captionsOf(lines), colourOf: (speaker) => (speaker === NARRATOR ? '#e0500a' : inkOf(speaker, story.characters)) }, (share) => (rendering.value = { format, share }))
+    return file
+  }
+  /** The file of the story, for whoever saves it: the user's download or an agent's export folder. */
+  async function fileFor(format: keyof typeof ENDINGS, shape: Shape = 'tall'): Promise<Blob | undefined> {
     if (rendering.value) return
     rendering.value = { format, share: 0 }
     error.value = ''
     try {
-      const finished = clipsOf(story.project)
-      const under = backingOf(story.project, finished)
-      const { title, edits, finish: { author, cover, loudness } } = story.project
-      const lines = saidLines(finished, under)
-      const chapters = chaptersOf(finished, under, edits, lengthOf(finished, under) / RATE, title)
-      const tags = { title, author, cover, chapters, text: lines.map(({ speaker, text }) => `${speaker}: ${text}`).join('\n') }
-      const file = await render(format === 'page' ? 'mp3' : format === 'video' ? 'wav' : format, finished, under, { loudness: LOUDNESS[loudness], tags }, (share) => (rendering.value = { format, share }))
-      const page = async () => new Blob([readAlongPage({ title, author, cover, chapters, lines, sound: await asAddress(file) })], { type: 'text/html' })
-      const video = async () => storyVideo({ shape, title, cover: cover ?? (await drawnCover(title, author)), sound: file, captions: captionsOf(lines), colourOf: (speaker) => (speaker === NARRATOR ? '#e0500a' : inkOf(speaker, story.characters)) }, (share) => (rendering.value = { format, share }))
-      download(format === 'page' ? await page() : format === 'video' ? await video() : file, fileName.value + ENDINGS[format])
+      return await fileOf(format, shape)
     } catch (problem) {
       error.value = problem instanceof Error ? problem.message : String(problem)
     } finally {
       rendering.value = undefined
     }
   }
-  const saveSubtitles = () => download(new Blob([subtitles(clipsOf(story.project), backing.value)], { type: 'text/plain' }), `${fileName.value}.srt`)
-  const saveBackup = () => download(pack(story.project, pronunciation.own), `${fileName.value}.ghessesaz`)
+  async function save(format: keyof typeof ENDINGS, shape: Shape = 'tall') {
+    const file = await fileFor(format, shape)
+    if (file) download(file, fileName.value + ENDINGS[format])
+  }
+  const subtitlesFile = () => new Blob([subtitles(clipsOf(story.project), backing.value)], { type: 'text/plain' })
+  const backupFile = () => pack(story.project, pronunciation.own)
+  const saveSubtitles = () => download(subtitlesFile(), `${fileName.value}.srt`)
+  const saveBackup = () => download(backupFile(), `${fileName.value}.ghessesaz`)
 
-  return { clips, backing, preparing, isSilent, at, length, lead, level, isPlaying, loop, repeat, startOf, playFrom, toggle, goTo, rendering, error, finishing, chapters, save, saveSubtitles, saveBackup }
+  return { clips, backing, preparing, isSilent, at, length, lead, level, isPlaying, loop, repeat, startOf, playFrom, toggle, goTo, rendering, error, finishing, chapters, fileName, fileFor, subtitlesFile, backupFile, save, saveSubtitles, saveBackup }
 })
