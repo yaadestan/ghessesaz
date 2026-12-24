@@ -32,6 +32,8 @@ export const useProduction = defineStore('production', () => {
   let run: Promise<void> | undefined
   /** The story that the run makes; the user may open another one meanwhile. */
   let runsFor = ''
+  /** Who waits for the new takes of a segment. */
+  const arrived = new Map<string, () => void>()
   /** What is made in this run, in order. It can grow while it is worked through. */
   const queue = shallowReactive<Segment[]>([])
   const place = computed(() => queue.findIndex(({ id }) => id === working.value))
@@ -121,6 +123,7 @@ export const useProduction = defineStore('production', () => {
         },
         onTakes: async (segment, takes) => {
           await story.setTakes(segment.id, takes, project)
+          arrived.get(segment.id)?.()
           done.value++
         },
       }, signal)
@@ -154,7 +157,10 @@ export const useProduction = defineStore('production', () => {
     const segments = story.segments.filter(({ id }) => asked.some((segment) => segment.id === id))
     if (!(await agreed(segments))) return
     const before = new Map(segments.map((segment) => [segment.id, { takes: validTakes(story.project, segment), used: story.chosen.get(segment.id) }]))
-    await make(() => segments)
+    // A run can go on with the rest of the story for long: the new takes are used as soon as they are there.
+    const all = Promise.all(segments.map(({ id }) => new Promise<void>((resolve) => arrived.set(id, resolve))))
+    await Promise.race([make(() => segments), all])
+    for (const { id } of segments) arrived.delete(id)
     // The old takes go only when there is a new one: a failure must not leave the line without a sound.
     for (const segment of segments) {
       const { takes, used } = before.get(segment.id)!

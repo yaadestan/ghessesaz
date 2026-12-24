@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { watch } from 'vue'
 import { StoryProduction } from '@/application/produceStory'
 import { RATE } from '@/domain/audio/signal'
 
@@ -71,4 +72,26 @@ describe('lines that are being made', () => {
       expect(StoryProduction.remaining(story.project)).toEqual([])
     })
   }
+
+  it('are used as soon as they are made again, while the rest of the story is still being made', async () => {
+    await written('راوی: سلام.\nگرگ: سلام.\nموش: سلام.')
+    const story = useStory()
+    const production = useProduction()
+    const [first, , last] = story.segments
+    await production.makeOne(first!)
+    const old = story.project.takes[first!.id]!.map(({ seed }) => seed)
+    // The last line waits, so the run cannot end by itself.
+    const held = gate()
+    watch(() => production.working, (id) => { if (id === last!.id) model.spoken = held.wait }, { flush: 'sync' })
+    const made = production.makeStory()
+    await settle()
+    const inTime = await Promise.race([production.again(first!).then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), 3000))])
+    held.open()
+    await made
+    model.spoken = Promise.resolve()
+
+    expect(old.length).toBeGreaterThan(0)
+    expect(inTime).toBe(true)
+    expect(story.project.takes[first!.id]!.some(({ seed }) => old.includes(seed))).toBe(false)
+  })
 })
