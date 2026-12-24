@@ -117,8 +117,10 @@ export const useStory = defineStore('story', () => {
     for (const id of Object.keys(backup.takes)) await repository.saveTakes(plain(project.value), id)
   }
 
+  const refresh = async () => void (shelf.value = await repository.list())
+
   async function openLatest() {
-    shelf.value = await repository.list()
+    await refresh()
     if (shelf.value[0]) await open(shelf.value[0].id)
   }
 
@@ -126,7 +128,7 @@ export const useStory = defineStore('story', () => {
 
   async function remove(id: string) {
     await repository.remove(id)
-    shelf.value = await repository.list()
+    await refresh()
     if (project.value.id === id) await start()
   }
 
@@ -292,7 +294,7 @@ export const useStory = defineStore('story', () => {
     canRedo: computed(() => future.value.length > 0),
     undo: () => travel(past, future),
     redo: () => travel(future, past),
-    change, save, open, openLatest, restore, remove, retitle, analyse, begin, insert, split, carve, pauseAt, duplicate, editEntry, sayHere, removeEntry, moveEntry, shiftEntry, rename, fixMisread,
+    change, save, open, openLatest, refresh, restore, remove, retitle, analyse, begin, insert, split, carve, pauseAt, duplicate, editEntry, sayHere, removeEntry, moveEntry, shiftEntry, rename, fixMisread,
     addSample, recast, castWithStockVoices, removeSample, setCueSound, setMusic, forgetMusicNotes, setTakes, pin, dropTake, dropTakes, reject, setMood, heard, wish, performBy, moodsUsed, briefOf,
   }
 })

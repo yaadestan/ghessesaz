@@ -3,6 +3,7 @@ import { StudioCasting } from '@/application/castVoices'
 import { dictionaryOf, type Dictionaries } from '@/application/dictionary'
 import { respell } from '@/domain/text/lexicon'
 import { ClipPerformer, StudioPerformer, type Performer } from '@/application/performers'
+import { DiskKeeper } from '@/application/keepOnDisk'
 import { StoryProduction } from '@/application/produceStory'
 import type { Assistant, AssetStore, SoundGenerator, SoundSource, SpeechModel, VoiceStudio } from '@/application/ports'
 import type { Samples } from '@/domain/audio/signal'
@@ -11,6 +12,7 @@ import { recipeAt } from '@/domain/synthesis/recipe'
 import { decode } from '@/infrastructure/audio/codec'
 import { assess, synthesize } from '@/infrastructure/audio/render'
 import { engineIsRunning } from '@/infrastructure/engine/engineApi'
+import { EngineShelf } from '@/infrastructure/engine/engineShelf'
 import { EngineSounds } from '@/infrastructure/engine/engineSounds'
 import { EngineSpeechModel } from '@/infrastructure/engine/engineSpeechModel'
 import { ChatAssistant } from '@/infrastructure/assistant/chatAssistant'
@@ -21,6 +23,7 @@ import { IndexedDbAssets } from '@/infrastructure/storage/indexedDbAssets'
 import { TinyAsrRecognizer } from '@/infrastructure/recognition/tinyAsrRecognizer'
 import { BrowserSpeechModel } from '@/infrastructure/speech/browserSpeechModel'
 import { IndexedDbRepository } from '@/infrastructure/storage/indexedDbRepository'
+import { browserLinks } from '@/infrastructure/storage/browserLinks'
 import { ElevenLabsSounds } from '@/infrastructure/studio/elevenLabsSounds'
 import { ElevenLabsStudio } from '@/infrastructure/studio/elevenLabsStudio'
 import { FalSounds } from '@/infrastructure/studio/falSounds'
@@ -32,9 +35,14 @@ const SPEECH: Record<SpeechPlace, () => SpeechModel> = {
   browser: () => new BrowserSpeechModel(),
 }
 
-export const repository = new IndexedDbRepository(undefined, () => alert('قصه‌ساز در یک برگهٔ دیگر هم باز است. آن را ببند تا قصه‌هایت این‌جا باز شوند.'))
+const stories = new IndexedDbRepository(undefined, () => alert('قصه‌ساز در یک برگهٔ دیگر هم باز است. آن را ببند تا قصه‌هایت این‌جا باز شوند.'))
+const assets = new IndexedDbAssets()
 
-export const assetStore: AssetStore = new IndexedDbAssets()
+/** Copies to the folder of the engine whatever is saved through the two below. */
+export const keeper = new DiskKeeper(new EngineShelf(), browserLinks, stories, assets)
+export const engineHasFolder = () => EngineShelf.isThere().catch(() => false)
+export const repository = keeper.watchStories(stories)
+export const assetStore: AssetStore = keeper.watchAssets(assets)
 export const wikimedia: SoundSource = new WikimediaCommons()
 export const donatedVoices: SoundSource = new DonatedVoices()
 export const freesound = (key: string): SoundSource => new Freesound(key.trim())

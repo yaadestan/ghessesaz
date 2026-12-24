@@ -20,5 +20,6 @@ A Persian story goes in, a multi-voice audio play comes out. Users are Persian s
 - No program can judge the acting. A change to clips, punctuation, takes or mixing needs a person's ear; say so instead of claiming that it sounds better.
 - Never commit API keys, models, recordings of real people or output of ElevenLabs. The ready voices in `web/public/voices` are synthetic.
 - Every ElevenLabs call costs the user money. It starts from a button that states the price.
+- Tests never write into the user's folders: point `GHESSESAZ_STORIES` at a temporary one when running the engine.
 - The page must work under any path (GitHub Pages) and without the engine. Test with `vite build`, not only with the dev server.
 - Interface: use the colours in `web/src/ui/style.css`, keep touch targets at 44 px, respect `prefers-reduced-motion`, check 360 px width.

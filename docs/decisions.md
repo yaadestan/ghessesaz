@@ -13,6 +13,8 @@
 | A `Performer` speaks the story: Pokka with clips, or ElevenLabs with its own voices | Listening, choosing and mixing are shared. Takes of both are kept, so the user can compare and go back. |
 | Complaints are buttons, not free text, for Pokka | It takes no instructions. Each button maps to a measured property (length, pitch) or to a new spelling or mood. Only ElevenLabs gets the user's own words. |
 | ElevenLabs is optional and called from the page | No server holds the key. |
+| A copy of stories and library in `Documents`, not in an app-data folder | People find it, back it up and move it; clearing a browser or using another window loses nothing. |
+| A conflict makes a second story instead of merging | Takes cost money; a wrong merge could lose them, a second story never does. |
 | A new pronunciation holds for one place unless the user says otherwise | «تور» and «تورِ» stand in one sentence. |
 | Drawing out a word changes the sound, not the text | Pokka has no such control, and stretched letters sound coy. |
 | Simple music and effects are made by code | They work offline on every device and are free of licences. Generated music of a model sounds better, but costs money or a large download. |

@@ -9,12 +9,15 @@ import PlayButton from '../components/PlayButton.vue'
 import { openMenu } from '../menu/menu'
 import { SAMPLES, type SampleStory } from '../samples'
 import JourneyScene from '../scene/JourneyScene.vue'
+import { useKeep } from '../stores/keep'
 import { usePronunciation } from '../stores/pronunciation'
 import { useStory } from '../stores/story'
+import OnThisComputer from './OnThisComputer.vue'
 
 /** Where every visit starts: a new story, one of the user's own, or a finished sample to learn from. */
 const emit = defineEmits<{ begin: [from: PromptWishes['task']]; desk: [] }>()
 const story = useStory()
+const keep = useKeep()
 const pronunciation = usePronunciation()
 const problem = ref('')
 
@@ -23,7 +26,8 @@ async function open(id: string) {
   emit('desk')
 }
 async function remove({ id, title }: ProjectSummary) {
-  if (await confirmed(`«${title}» پاک شود؟`, 'پاک کن', 'متن، صداها و برداشت‌هایش برای همیشه پاک می‌شوند. هر چه در کتابخانه است می‌ماند.')) await story.remove(id)
+  const what = keep.keeping ? 'از این مرورگر پاک می‌شود. نسخهٔ روی کامپیوتر در «پاک‌شده‌ها» می‌ماند.' : 'متن، صداها و برداشت‌هایش برای همیشه پاک می‌شوند.'
+  if (await confirmed(`«${title}» پاک شود؟`, 'پاک کن', `${what} هر چه در کتابخانه است می‌ماند.`)) await story.remove(id)
 }
 const menu = (event: Event, item: ProjectSummary) => openMenu(event, item.title || 'قصهٔ بی‌نام', [{ items: [{ name: 'باز کن', icon: FolderOpen, run: () => open(item.id) }, { name: 'پاک کن', icon: Trash2, bad: true, run: () => remove(item) }] }])
 
@@ -58,6 +62,8 @@ const when = new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'long', h
       <button type="button" class="idea" @click="emit('begin', 'write')"><Lightbulb :size="30" aria-hidden="true" /><span><b>یک ایده دارم</b>قدم‌به‌قدم قصه‌اش می‌کنیم</span></button>
       <button type="button" class="text" @click="emit('begin', 'adapt')"><BookOpenText :size="30" aria-hidden="true" /><span><b>داستانم نوشته شده</b>بچسبان و ببر به استودیو</span></button>
     </section>
+
+    <OnThisComputer v-if="keep.active" @desk="emit('desk')" />
 
     <div class="columns">
       <section class="panel" aria-labelledby="mine">

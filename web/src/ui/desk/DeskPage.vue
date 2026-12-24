@@ -8,6 +8,7 @@ import LibraryDialog from '../library/LibraryDialog.vue'
 import PumpkinMark from '../scene/PumpkinMark.vue'
 import { stored } from '../stored'
 import { useDesk, type Pane } from '../stores/desk'
+import { useKeep } from '../stores/keep'
 import { useStory } from '../stores/story'
 import SoundEditor from '../editor/SoundEditor.vue'
 import TimelinePanel from '../timeline/TimelinePanel.vue'
@@ -22,6 +23,7 @@ import SubjectPanel from './SubjectPanel.vue'
 const emit = defineEmits<{ home: []; source: []; guide: [] }>()
 const story = useStory()
 const desk = useDesk()
+const keep = useKeep()
 const timeline = stored('ghessesaz-timeline-size', { open: true, height: 350 })
 const dialog = useTemplateRef<InstanceType<typeof ShortcutsDialog>>('dialog')
 const PANES: Record<Pane, [string, typeof FileText]> = { cast: ['نقش‌ها', UsersRound], script: ['متن', FileText], subject: ['تنظیم', SlidersHorizontal], timeline: ['تایم‌لاین', AudioWaveform] }
@@ -47,7 +49,8 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
     <header class="top booth">
       <button type="button" class="bare home" title="همهٔ قصه‌ها" @click="emit('home')"><PumpkinMark class="mark" /><House :size="18" aria-hidden="true" /><span>قصه‌ها</span></button>
       <input class="title" :value="story.project.title" aria-label="نام قصه" title="نام قصه" @change="story.retitle(($event.target as HTMLInputElement).value)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
-      <span class="quiet saved" role="status">{{ story.saving ? 'در حال ذخیره…' : 'ذخیره شد' }}</span>
+      <span v-if="keep.keeping && keep.state === 'failed'" class="warn unsaved" role="alert" :title="keep.problem">روی کامپیوتر ذخیره نشد</span>
+      <span v-else class="quiet saved" role="status">{{ story.saving ? 'در حال ذخیره…' : keep.keeping && keep.state === 'saved' ? 'روی این کامپیوتر ذخیره شد' : 'ذخیره شد' }}</span>
       <span class="space" />
       <button type="button" class="icon" :disabled="!story.canUndo" aria-label="برگرداندن" title="برگرداندن (Ctrl + Z)" @click="story.undo()"><Undo2 :size="20" aria-hidden="true" /></button>
       <button type="button" class="icon" :disabled="!story.canRedo" aria-label="انجام دوباره" title="انجام دوباره (Ctrl + Y)" @click="story.redo()"><Redo2 :size="20" aria-hidden="true" /></button>
@@ -81,7 +84,7 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
 .mark { inline-size: 1.7rem; }
 .title { min-inline-size: 4rem; max-inline-size: 24rem; field-sizing: content; border-color: transparent; background: none; font: 1.25rem 'Lalezar', sans-serif; text-overflow: ellipsis; }
 .title:hover, .title:focus { background: var(--field); }
-.saved { font-size: 0.8125rem; white-space: nowrap; }
+.saved, .unsaved { font-size: 0.8125rem; white-space: nowrap; }
 .space { flex: 1; }
 .cast { grid-area: cast; border-inline-end: 1px solid var(--line); }
 .script { grid-area: script; }

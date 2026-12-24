@@ -1,22 +1,21 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import type { Dictionaries } from '@/application/dictionary'
 import { newProject, type Project } from '@/application/project'
+import { soundsApart, soundsBack } from '@/application/soundRefs'
 import type { Samples } from '@/domain/audio/signal'
 import type { Asset } from '@/domain/library/asset'
 import { fromInt16, toInt16 } from '../audio/codec'
 
 const STORY = 'story.json'
 const LIBRARY = 'library.json'
-const SOUND = '$sound'
 
 /** Anything with sounds in it as one file. */
 function packed(content: object, name: string): Blob {
   const files: Zippable = {}
-  const text = JSON.stringify(content, (_, value: unknown) => {
-    if (!(value instanceof Float32Array)) return value
+  const text = soundsApart(content, (sound) => {
     const name = `sounds/${Object.keys(files).length}.pcm`
-    files[name] = new Uint8Array(toInt16(value as Float32Array<ArrayBuffer>).buffer)
-    return { [SOUND]: name }
+    files[name] = new Uint8Array(toInt16(sound).buffer)
+    return name
   })
   return new Blob([zipSync({ ...files, [name]: strToU8(text) }, { level: 0 })], { type: 'application/zip' })
 }
@@ -24,10 +23,7 @@ function packed(content: object, name: string): Blob {
 function unpacked(bytes: Uint8Array, name: string): unknown {
   const files = unzipSync(bytes)
   if (!files[name]) throw new Error('این فایل پشتیبان قصه‌ساز نیست.')
-  return JSON.parse(strFromU8(files[name]), (_, value: unknown) => {
-    const sound = value && typeof value === 'object' && SOUND in value ? String(value[SOUND]) : ''
-    return sound ? fromInt16(new Int16Array(files[sound]!.slice().buffer)) : value
-  })
+  return soundsBack(strFromU8(files[name]), (sound) => fromInt16(new Int16Array(files[sound]!.slice().buffer)))
 }
 
 /** A whole story in one file: its text, voices, takes and settings, and how the user wants words to be said. */

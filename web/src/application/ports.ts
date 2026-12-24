@@ -105,6 +105,37 @@ export interface ProjectRepository {
   remove(id: string): Promise<void>
 }
 
+export type KeptKind = 'stories' | 'assets'
+
+/** A document of the folder on this computer. */
+export interface Kept {
+  kind: KeptKind
+  id: string
+  title: string
+  changedAt: number
+  savedAt: number
+  /** Changes with the content. */
+  revision: string
+  /** Removed by the user; it stays until they delete it for good. */
+  removed: boolean
+  /** The story that this one parted from, after two browsers changed it. */
+  copyOf: string | null
+}
+
+/** A folder on this computer that keeps copies of what is in the browser. */
+export interface DiskShelf {
+  list(): Promise<{ folder: string; documents: Kept[] }>
+  /** Stores those that are not there yet, and names them all. */
+  keepSounds(sounds: readonly Samples[]): Promise<string[]>
+  sound(name: string): Promise<Samples>
+  /** `base` is the revision that was changed. When it is not the one that is there, nothing is written and `done` is false. */
+  put(kind: KeptKind, id: string, document: { title: string; changedAt: number; base?: string; copyOf?: string; sounds: string[]; content: string }): Promise<{ done: boolean; revision: string }>
+  /** The content, as JSON. */
+  read(kind: KeptKind, id: string): Promise<string>
+  setRemoved(kind: KeptKind, id: string, removed: boolean, base?: string): Promise<void>
+  delete(kind: KeptKind, id: string): Promise<void>
+}
+
 export interface Message {
   role: 'user' | 'assistant'
   content: string

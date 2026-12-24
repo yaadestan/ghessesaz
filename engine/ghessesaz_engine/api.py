@@ -11,13 +11,15 @@ from fastapi import Body, FastAPI, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .keep import default_folder, keep_router
 from .models import ModelStore
 from .sounds import LONGEST, Kind, SoundMaker
 from .speech import LATENT_SIZE, Speaker
 
 RATE = 24_000
-# Raised when the page needs something new of the engine; 2: phoneme tokens in Persian text, 3: sounds and music.
-API = 3
+# Raised when the page needs something new of the engine; 2: phoneme tokens in Persian text, 3: sounds and music,
+# 4: copies of stories and the library on disk.
+API = 4
 MAX_CLIP = 30 * RATE
 Raw = Annotated[bytes, Body(media_type="application/octet-stream")]
 
@@ -41,6 +43,7 @@ def create_app(
     page: Path | None = None,
     sound_models: dict[Kind, ModelStore] | None = None,
     maker: SoundMaker | None = None,
+    stories: Path | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Ghessesaz engine")
     # Other sites must not reach the engine through a name that points to this computer.
@@ -116,6 +119,8 @@ def create_app(
     ) -> Response:
         require(sounds_of(kind))
         return _raw(maker.make(kind, prompt, seconds, seed))
+
+    app.include_router(keep_router(stories or default_folder()))
 
     models.root.mkdir(parents=True, exist_ok=True)
     app.mount("/models", StaticFiles(directory=models.root))

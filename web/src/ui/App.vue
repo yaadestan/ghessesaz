@@ -12,6 +12,7 @@ import ContextMenu from './menu/ContextMenu.vue'
 import { usePlayer } from './player'
 import PronunciationPage from './pronunciation/PronunciationPage.vue'
 import PumpkinMark from './scene/PumpkinMark.vue'
+import { useKeep } from './stores/keep'
 import { useSettings } from './stores/settings'
 import { useStory } from './stores/story'
 import NewStoryPage from './write/NewStoryPage.vue'
@@ -20,6 +21,7 @@ import SourcePage from './write/SourcePage.vue'
 type Page = 'home' | 'new' | 'desk' | 'source' | 'library' | 'words' | 'guide'
 const story = useStory()
 const settings = useSettings()
+const keep = useKeep()
 const { playing, stop } = usePlayer()
 const page = ref<Page>('home')
 const begins = ref<PromptWishes['task']>('write')
@@ -46,6 +48,7 @@ onMounted(async () => {
   addEventListener('hashchange', follow)
   await Promise.all([story.openLatest(), settings.findEngine()])
   follow()
+  if (settings.engineFound) void keep.start()
 })
 </script>
 
@@ -70,7 +73,7 @@ onMounted(async () => {
     </main>
     <footer>
       <p>ساختهٔ <strong>سجاد ثروت‌جو</strong></p>
-      <p class="quiet">قصه و صدایت در همین مرورگر می‌ماند، مگر خودت سرویس دیگری را انتخاب کنی.</p>
+      <p class="quiet">قصه و صدایت در همین {{ keep.keeping ? 'کامپیوتر' : 'مرورگر' }} می‌ماند، مگر خودت سرویس دیگری را انتخاب کنی.</p>
       <a class="button bare" href="https://github.com/yaadestan/ghessesaz"><CodeXml :size="18" aria-hidden="true" />کد برنامه در GitHub</a>
     </footer>
   </div>

@@ -132,8 +132,12 @@ export const useLibrary = defineStore('library', () => {
   /** Sounds of the program stay, but what the user changed about them is forgotten. */
   async function remove(ids: readonly string[]) {
     await assetStore.remove(ids)
+    await reload()
+  }
+  /** Reads the descriptions again, after sounds came or went. */
+  function reload() {
     opened = undefined
-    await open()
+    return open()
   }
 
   const isOwn = (asset: Asset) => !asset.file
@@ -160,6 +164,6 @@ export const useLibrary = defineStore('library', () => {
     wanted.answer({ asset, sound })
   }
 
-  return { assets, wish, busy, error, count: computed(() => assets.value.length), open, attempt, soundOf, keep, archive, bring, fetchFound, edit, remove, isOwn, save, restore, choose, use }
+  return { assets, wish, busy, error, count: computed(() => assets.value.length), open, reload, attempt, soundOf, keep, archive, bring, fetchFound, edit, remove, isOwn, save, restore, choose, use }
 })
 
