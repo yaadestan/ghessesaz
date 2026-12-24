@@ -202,6 +202,7 @@ export const PRESETS: readonly { name: string; effects: Effects }[] = [
   { name: 'اتاق', effects: { room: 0.25 } },
   { name: 'کوهستان', effects: { echo: 0.75 } },
   { name: 'غول', effects: { pitch: -5, bass: 5, room: 0.15 } },
+  { name: 'کودک', effects: { pitch: 3, treble: 1 } },
   { name: 'کوچولو', effects: { pitch: 5, treble: 2 } },
   { name: 'آدم‌آهنی', effects: { colour: 'robot', pitch: -2, room: 0.2 } },
   { name: 'ربات کوچولو', effects: { colour: 'robot', pitch: 3, treble: 2 } },
@@ -210,7 +211,7 @@ export const PRESETS: readonly { name: string; effects: Effects }[] = [
   { name: 'ضبط خانگی', effects: { clean: 0.6, clicks: 0.5, hiss: 0.4, even: 0.4 } },
 ]
 /** Those that make another character of a voice, and not another place or a better recording. */
-export const VOICE_PRESETS = PRESETS.filter(({ name }) => ['ربات کوچولو', 'آدم‌آهنی', 'کوچولو', 'غول', 'رؤیا'].includes(name))
+export const VOICE_PRESETS = PRESETS.filter(({ name }) => ['ربات کوچولو', 'آدم‌آهنی', 'کودک', 'کوچولو', 'غول', 'رؤیا'].includes(name))
 
 /** An effect of a single line comes before the one of its character. */
 export function combined(ofTrack: Effects | undefined, own: Effects | undefined): Effects | undefined {

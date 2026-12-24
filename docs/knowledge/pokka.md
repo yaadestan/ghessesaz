@@ -22,6 +22,7 @@ Measured with speaker prints (WeSpeaker ResNet34; 1 is the same sound, two chara
 - Pokka copies a clip loosely: the lines of one narrator were 0.29 like the clip on average, the worst 0.16.
 - It copies its own speech much better. With its best reading of the clip as the reference, the lines were 0.73 like that reference and 0.47 like the clip (worst 0.37).
 - So the program settles every clip once before its first line (`settleVoices.ts`): it reads a few lines from the clip and keeps the reading that is most like the character. A mood is settled to the calm voice too, because a clip of a mood was sometimes made with another voice.
+- It does not follow a clip that was made higher for a child: its lines went back to a grown-up (0.05 to 0.15 like the clip). Make the finished lines higher instead: the effect «کودک».
 - A lower temperature, a longer or a louder clip did not help.
 - A sentence of the same voice before each line made lines more alike still (0.75), but it has to be cut off again. Not done yet.
 

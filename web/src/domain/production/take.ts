@@ -28,10 +28,12 @@ export interface Take {
 }
 
 const LETTERS_A_SECOND = 11
+const REST = 0.4 // seconds at a mark inside of a line; whoever counts («یک، دو، سه») rests longer than they speak
+const rests = (text: string) => text.match(/[،؛,;.!؟?…]+(?=\s*\p{L})/gu)?.length ?? 0
 export const ACCURATE = 0.9
 
 export function assess(text: string, audio: Samples, heard: string, seed: number, voiceId: string): Take {
-  const expected = Math.max(0.6, letters(text).length / LETTERS_A_SECOND)
+  const expected = Math.max(0.6, letters(text).length / LETTERS_A_SECOND + rests(text) * REST)
   return {
     seed,
     voiceId,
