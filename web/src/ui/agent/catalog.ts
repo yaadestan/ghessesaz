@@ -199,7 +199,8 @@ export const TOOLS: readonly Tool[] = [
       line_id: LINE,
       occurrence: integer('Which time in the line the word stands, from 0.', 0, 50),
       text: text('test: a whole sentence to say; default: the word.', { maxLength: 300 }),
-      by: number('pace: 1 is as it is, 1.6 drawn out, 0.8 faster.', 0.7, 2),
+      by: number('pace: 1 is as it is, 1.6 drawn out, 0.8 faster.', 0.7, 3),
+      ending: flag('pace: only the last vowel of the word, for an ezafe «ـِ» that should be heard longer.'),
     }, ['action']),
   },
   {

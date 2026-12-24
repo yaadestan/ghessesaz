@@ -5,12 +5,15 @@ export interface Pace {
   from: number
   to: number
   by: number
+  /** Only the last vowel of it. */
+  ending?: boolean
 }
 
 const BLOCK = RATE / 200
 const HOP = RATE / 80
 const REACH = RATE / 100 // samples by which a piece may move to fit its neighbour; more than one period of a deep voice
 const LOW = 900 // Hz; vowels have their strength below, «ز» and «ش» above
+const ENDING = 24 // blocks; a short vowel takes about 0.12 s
 const RANGE = 14 // dB under the loudest vowel that still belong to vowels
 
 /** How much of the change each block of a word takes: people draw out vowels, not consonants. */
@@ -28,16 +31,23 @@ function vowels(word: Samples): number[] {
   const top = loudness.reduce((a, b) => Math.max(a, b), -Infinity)
   return loudness.map((db) => Math.max(0, 1 - (top - db) / RANGE))
 }
+/** The end of the last vowel: a «ـِ» follows other vowels without a gap («کوچولویِ»), so its length is what tells it apart. */
+function lastVowel(weights: readonly number[]): number[] {
+  const end = weights.findLastIndex((weight) => weight > 0.25) + 1
+  return weights.map((weight, i) => (i < end && i >= end - ENDING ? weight : 0))
+}
 
 /** For every block of the sound, how many times its length it gets. */
 function rates(sound: Samples, paces: readonly Pace[], speed: number): Float32Array {
   const result = new Float32Array(Math.ceil(sound.length / BLOCK)).fill(1 / speed)
-  for (const { from, to, by } of paces) {
+  for (const { from, to, by, ending } of paces) {
     const first = Math.max(0, Math.round((from * RATE) / BLOCK))
-    const weights = vowels(sound.slice(first * BLOCK, Math.max(first * BLOCK, Math.round(to * RATE))))
+    const word = vowels(sound.slice(first * BLOCK, Math.max(first * BLOCK, Math.round(to * RATE))))
+    const weights = ending ? lastVowel(word) : word
+    const size = ending ? Math.min(ENDING, weights.length) : weights.length
     const sum = weights.reduce((a, b) => a + b, 0)
     // Shortening may not take away more than there is.
-    if (sum) weights.forEach((weight, i) => (result[first + i]! *= Math.max(0.35, 1 + ((by - 1) * weights.length * weight) / sum)))
+    if (sum) weights.forEach((weight, i) => (result[first + i]! *= Math.max(0.35, 1 + ((by - 1) * size * weight) / sum)))
   }
   return result
 }

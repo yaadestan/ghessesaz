@@ -1,6 +1,6 @@
 /** Making the sound of lines, its progress, the takes and their measurements, and pronunciation. */
 import { reportLines, traitsOf, unsteady, wholeQuality } from '@/application/qualityReport'
-import { clipOf, soundOfTake, takeKey, validTakes } from '@/application/project'
+import { clipOf, soundOfTake, validTakes } from '@/application/project'
 import { BUILT_IN } from '@/application/dictionary'
 import { remedy, type Complaint } from '@/domain/production/revision'
 import { flaws, OWN_VOICE } from '@/domain/production/take'
@@ -12,6 +12,7 @@ import { guessSounds, inSlashes, isIpa, readIpa } from '@/domain/text/phonemes'
 import { LOUDNESS, type Loudness } from '@/application/project'
 import { wav } from '@/infrastructure/audio/codec'
 import { question } from '../ask'
+import { drawOut } from '../drawOut'
 import { recognizer } from '../services'
 import { useDesk } from '../stores/desk'
 import { useCasting } from '../stores/casting'
@@ -21,7 +22,6 @@ import { useSettings } from '../stores/settings'
 import { useSound } from '../stores/sound'
 import { useSounds } from '../stores/sounds'
 import { useStory } from '../stores/story'
-import { useStudio } from '../stores/studio'
 import { askedOfUser, jobList, lastAnswer, look, openStory, Refusal, running, sameStory, segmentFor, segmentsFor, short, speechOf, waiting, type Context } from './context'
 import { showDesk } from './story'
 
@@ -179,7 +179,7 @@ export const makeTools = {
     return { ...list(), ...(waiting() && { waiting_for_user: waiting() }) }
   },
 
-  async pronunciation(args: { action: string; word?: string; use?: string; performer?: PerformerName; line_id?: string; occurrence?: number; text?: string; by?: number }, { save }: Context) {
+  async pronunciation(args: { action: string; word?: string; use?: string; performer?: PerformerName; line_id?: string; occurrence?: number; text?: string; by?: number; ending?: boolean }, { save }: Context) {
     const story = useStory()
     const words = usePronunciation()
     const { action, use, line_id, occurrence = 0 } = args
@@ -242,15 +242,9 @@ export const makeTools = {
         const earlier = story.project.entries.filter((entry) => segment.lineIds.includes(entry.id)).slice(0, segment.lineIds.indexOf(line.id)) as Speech[]
         const sentence = plainText(segment.text)
         const nth = timesIn(plainText(earlier.map(({ text }) => text).join(' ')), word) + occurrence
-        const passage = passageAt(sentence, word, nth)
-        if (!passage) throw new Refusal(`«${word}» is not there.`)
-        const paces = story.project.edits[segment.id]?.paces ?? []
-        const before = paces.find((pace) => pace.take === takeKey(take) && pace.words === word && pace.nth === nth)
-        const place = before ? ([before.from, before.to] as const) : await words.locate(passage, take.audio)
-        if (!place) throw new Refusal(words.error || 'The word was not found in the sound.')
+        if (!passageAt(sentence, word, nth)) throw new Refusal(`«${word}» is not there.`)
         desk.choose(line.id)
-        const others = paces.filter((pace) => pace !== before)
-        await useStudio().edit(segment.id, { paces: by === 1 ? others : [...others, { take: takeKey(take), words: word, nth, from: place[0], to: place[1], by }] })
+        if (!(await drawOut({ segment, take, word, nth, ending: args.ending ?? false }, by))) throw new Refusal(words.error || 'The word was not found in the sound.')
         return { word, by, seconds_of_the_line: Number((soundOfTake(story.project, segment.id, take).length / 24_000).toFixed(2)) }
       }
     }
