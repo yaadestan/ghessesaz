@@ -54,6 +54,8 @@ export interface WordPace extends Pace {
   take: string
   words: string
   nth: number
+  /** Only the «ـِ» at the end of the word. */
+  ending?: boolean
 }
 /** The least that is left of a clip after cutting, in seconds. */
 export const SHORTEST = 0.1

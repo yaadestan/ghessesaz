@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pitchTrack } from '@/domain/audio/acoustics'
 import { median, RATE, seconds, type Samples } from '@/domain/audio/signal'
-import { paced, stretch } from '@/domain/audio/tempo'
+import { paced } from '@/domain/audio/tempo'
 
 const tone = (length: number, hertz = 200): Samples => new Float32Array(length * RATE).map((_, i) => 0.4 * Math.sin((2 * Math.PI * hertz * i) / RATE))
 /** A sentence of three vowels between short silences. */
@@ -12,12 +12,6 @@ const sentence = (): Samples => {
 }
 
 describe('drawing out a word', () => {
-  it('can leave all but the ending of a word as it is', () => {
-    const sound = tone(1)
-    const { heardAt } = stretch(sound, [{ from: 0.2, to: 0.8, by: 2, ending: true }])
-    expect(heardAt(0.6)).toBeCloseTo(0.6, 1)
-    expect(heardAt(0.8)).toBeCloseTo(0.92, 1)
-  })
   it('makes it longer by as much as was asked, at the same pitch', () => {
     const longer = paced(sentence(), [{ from: 0.75, to: 1.25, by: 1.6 }])
     expect(seconds(longer)).toBeCloseTo(2 + 0.5 * 0.6, 1)

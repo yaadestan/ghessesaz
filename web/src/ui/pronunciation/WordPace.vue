@@ -10,7 +10,7 @@ import { useStory } from '../stores/story'
 const props = defineProps<{ segment: Segment; take: Take; sentence: string; word: string; nth: number }>()
 const PARTS = [
   { ending: false, title: 'همهٔ کلمه', paces: [[0.8, 'تندتر'], [1, 'عادی'], [1.3, 'کمی کشیده'], [1.6, 'کشیده'], [2, 'خیلی کشیده']] },
-  { ending: true, title: 'فقط آخرش، مثل کسرهٔ «رباتِ»', paces: [[1, 'عادی'], [1.6, 'کمی کشیده'], [2.2, 'کشیده'], [3, 'خیلی کشیده']] },
+  { ending: true, title: 'فقط کسرهٔ آخرش، مثل «رباتِ»', paces: [[1, 'عادی'], [1.4, 'کمی کشیده'], [1.8, 'کشیده'], [2.4, 'خیلی کشیده']] },
 ] as const
 const story = useStory()
 const pronunciation = usePronunciation()
