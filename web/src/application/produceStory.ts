@@ -3,6 +3,7 @@ import { segmentsOf, type Segment } from '@/domain/production/segment'
 import { assess as assessHere, flaws, isSound, type Take } from '@/domain/production/take'
 import type { Performer } from './performers'
 import type { Assess, Recognizer } from './ports'
+import { pitchOf } from '@/domain/casting/voiceSample'
 import { validTakes, voiceOf, voicesOf, type Project } from './project'
 
 /** How many sound takes are wanted of a segment, and how many failed ones are accepted before giving up on it. */
@@ -19,6 +20,8 @@ export const EFFORTS = {
 } as const satisfies Record<string, Effort>
 
 const KEPT = 6
+/** Semitones around the pitch of a clip in which a take is still the same person; the model wanders by half an octave. */
+const SAME_PERSON = 1.5
 
 export interface ProductionHooks {
   onSegment(segment: Segment): void
@@ -54,14 +57,18 @@ export class StoryProduction {
     }
   }
 
-  /** Fills `made`. The next take is performed while the last one is being listened to, unless enough of them may be sound. */
+  /** Fills `made`. The next take is performed while the last one is being listened to, unless enough of them may be sound. It goes on until one is near the pitch of the clip. */
   private async newTakes(project: Project, segment: Segment, voiceId: string, { wanted, spare }: Effort, signal: AbortSignal, made: Take[]): Promise<void> {
     const text = this.performer.wordsOf(segment)
     const firstSeed = Math.max(0, ...(project.takes[segment.id] ?? []).map((take) => take.seed)) + 1
     const heard: Promise<Take>[] = []
+    const clip = project.samples.find(({ id }) => id === voiceId)
+    const pitch = clip && pitchOf(clip.audio)
+    const fits = (take: Take) => isSound(take) && (pitch === undefined || take.traits.pitch === undefined || Math.abs(take.traits.pitch - pitch) <= SAME_PERSON)
+    const enough = () => made.filter(isSound).length >= wanted && made.some(fits)
     const listen = async (audio: Samples, seed: number) => this.assess(text, audio, await this.recognizer.transcribe(audio), seed, voiceId)
     for (let i = 0; i < wanted + spare && !signal.aborted; ) {
-      if (made.filter(isSound).length + heard.length < wanted) {
+      if (made.filter(isSound).length + heard.length < wanted || (!heard.length && !enough())) {
         const seed = firstSeed + i++
         const take = listen(trim(await this.performer.perform(project, segment, seed)), seed)
         take.catch(() => {}) // it is reported where it is awaited

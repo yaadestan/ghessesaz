@@ -27,6 +27,8 @@ function portraitOf(clip: Samples) {
   if (!portraits.has(clip)) portraits.set(clip, { pitch: measureVoice(clip).pitch, tone: toneColour(clip) })
   return portraits.get(clip)!
 }
+/** The usual pitch of a clip, in semitones. */
+export const pitchOf = (clip: Samples) => portraitOf(clip).pitch
 /** Whether the clip of a mood may sound like another person than the calm clip of the same character. */
 export function isStranger(clip: Samples, calm: Samples): boolean {
   const [one, other] = [portraitOf(clip), portraitOf(calm)]
