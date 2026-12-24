@@ -23,7 +23,8 @@ jobs:
       - name: Inno Setup with the Persian messages of this version
         if: matrix.name == 'windows'
         run: choco upgrade innosetup --yes --no-progress
-      - run: uv run --locked --group package python package.py
+      - name: Pack; on Windows also the installer that carries the models
+        run: uv run --locked --group package python package.py --offline
         working-directory: engine
       - name: Start it once
         working-directory: engine/dist
@@ -32,6 +33,15 @@ jobs:
           curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:7870/api/status
           curl --fail --silent --output /dev/null http://127.0.0.1:7870/
           kill $!
+      - name: Tell voices apart with the models that the installer carries
+        if: matrix.name == 'windows'
+        working-directory: engine
+        env: { GHESSESAZ_MODELS: "${{ github.workspace }}/engine/build/models" }
+        run: |
+          dist/ghessesaz/ghessesaz --no-browser &
+          curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:7870/api/status
+          head -c 96000 /dev/zero | curl --fail --silent --output /dev/null -H "content-type: application/octet-stream" --data-binary @- http://127.0.0.1:7870/api/likeness
+          kill $!
       - name: The log of the Windows program, which has no console
         if: failure() && matrix.name == 'windows'
         run: cat "$LOCALAPPDATA/Ghessesaz/ghessesaz.log"
@@ -39,7 +49,7 @@ jobs:
         working-directory: engine/dist
         run: |
           if [ "${{ matrix.name }}" = windows ]; then 7z a ghessesaz-windows.zip ghessesaz
-            test -f ghessesaz-windows-setup.exe
+            test -f ghessesaz-windows-setup.exe && test -f ghessesaz-windows-setup-offline.exe
           else tar -czf ghessesaz-${{ matrix.name }}.tar.gz ghessesaz; fi
       - uses: actions/upload-artifact@v4
         with: { name: "ghessesaz-${{ matrix.name }}", path: "engine/dist/ghessesaz-*", if-no-files-found: error }
@@ -52,9 +62,11 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with: { merge-multiple: true, path: files }
-      - name: Add checksums
+      - name: Add the source of the GPL program in the offline installer, and checksums
         working-directory: files
         run: |
+          curl --fail --silent --show-error --location --output tinyasr-source.tar.gz \
+            https://github.com/dkaraush/tinyasr/archive/39021c5372df3d311c9968583c60331e03ab097b.tar.gz
           sha256sum * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .
       - run: gh release create "$GITHUB_REF_NAME" files/* --title "$GITHUB_REF_NAME" --notes-file engine/installer/release-notes.md
         env: { GH_TOKEN: "${{ github.token }}" }

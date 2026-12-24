@@ -8,7 +8,7 @@
 
 **[باز کردن برنامه در مرورگر](https://yaadestan.github.io/ghessesaz/)**؛ نصب نمی‌خواهد و چهار قصهٔ نمونه برای شنیدن دارد.
 
-**[دانلود برنامهٔ ویندوز](https://github.com/yaadestan/ghessesaz/releases/latest/download/ghessesaz-windows-setup.exe)**؛ ویندوز ۱۰ یا ۱۱، حدود ۹۰ مگابایت. بار اول حدود ۵۵۰ مگابایت مدل هم دانلود می‌کند. [نصب و هشدار ویندوز](#نصب-روی-ویندوز)
+**[دانلود برنامهٔ ویندوز](https://github.com/yaadestan/ghessesaz/releases/latest/download/ghessesaz-windows-setup-offline.exe)**؛ ویندوز ۱۰ یا ۱۱، حدود ۶۵۰ مگابایت، مدل‌ها هم داخلش است. [نصب و هشدار ویندوز](#نصب-روی-ویندوز)
 
 ## از متن تا نمایش
 
@@ -48,20 +48,21 @@
 | | صفحهٔ وب | برنامهٔ کامپیوتر |
 | --- | --- | --- |
 | نصب | هیچ | فایل نصب ویندوز، یا از کد |
-| دانلود بار اول | حدود ۵۵۰ مگابایت | حدود ۵۵۰ مگابایت |
+| دانلود بار اول | حدود ۵۵۰ مگابایت | حدود ۵۵۰ مگابایت، داخل فایل نصب کامل |
 | حافظه | حدود ۱ گیگابایت در مرورگر | حدود ۱ گیگابایت |
 | ساختن روی گوشی | نه؛ نوشتن و شنیدن بله | نه |
 
 ### نصب روی ویندوز
 
-این فایل را بگیر و اجرا کن. رمز مدیر نمی‌خواهد.
+یکی از این دو را بگیر و اجرا کن. رمز مدیر نمی‌خواهد.
 
-- [`ghessesaz-windows-setup.exe`](https://github.com/yaadestan/ghessesaz/releases/latest/download/ghessesaz-windows-setup.exe): برنامه که باز شد، خودش حدود ۵۵۰ مگابایت مدل دانلود می‌کند. اگر اینترنت قطع شود از همان‌جا ادامه می‌دهد.
+- [`ghessesaz-windows-setup-offline.exe`](https://github.com/yaadestan/ghessesaz/releases/latest/download/ghessesaz-windows-setup-offline.exe) (پیشنهادی): مدل‌ها داخلش است. بعد از نصب، برای ساختن صدا دانلود دیگری لازم نیست.
+- [`ghessesaz-windows-setup.exe`](https://github.com/yaadestan/ghessesaz/releases/latest/download/ghessesaz-windows-setup.exe) (کم‌حجم): برنامه که باز شد، خودش حدود ۵۵۰ مگابایت مدل دانلود می‌کند. اگر اینترنت قطع شود از همان‌جا ادامه می‌دهد.
 
 **هشدار ویندوز:** فایل‌ها امضای دیجیتال ندارند، پس ممکن است ویندوز پنجرهٔ «Windows protected your PC» را نشان دهد. این یعنی ویندوز سازندهٔ فایل را نمی‌شناسد، نه اینکه آن را بررسی کرده و سالم دیده است. فقط اگر فایل را خودت از [صفحهٔ انتشار همین repo](https://github.com/yaadestan/ghessesaz/releases/latest) گرفته‌ای، «More info» و بعد «Run anyway» را بزن. برای اطمینان، در PowerShell دستور زیر را بزن و نتیجه را با خط همان فایل در `SHA256SUMS.txt` همان صفحه مقایسه کن؛ اگر یکی نبود، فایل را اجرا نکن.
 
 ```powershell
-Get-FileHash .\ghessesaz-windows-setup.exe
+Get-FileHash .\ghessesaz-windows-setup-offline.exe
 ```
 
 آنتی‌ویروس و محافظت ویندوز را خاموش نکن.
