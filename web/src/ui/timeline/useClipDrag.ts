@@ -5,11 +5,13 @@ import { SHORTEST } from '@/domain/production/timeline'
 import { useSound } from '../stores/sound'
 import { useStory } from '../stores/story'
 import { useStudio } from '../stores/studio'
+import type { edgeScroll } from './edgeScroll'
 
 /** The clip itself, its two ends, and how it comes and goes. */
 export type Part = 'whole' | 'start' | 'end' | 'comes' | 'goes'
 interface Drag {
   part: Part
+  /** Where it was taken, in pixels from the start of the story, however the view is scrolled. */
   x: number
   y: number
   clip: number
@@ -21,7 +23,7 @@ const STARTS = 4 // pixels
 const NEAR = 9 // pixels in which something is drawn to the needle
 
 /** Dragging clips. Moving one changes the silence before it, and everything after it moves along; dragged further to the start than right after the one before, it goes over that. */
-export function useClipDrag(view: { pixels(): number; snaps(): boolean }) {
+export function useClipDrag(view: { pixels(): number; snaps(): boolean; scrolled(): number; edge: ReturnType<typeof edgeScroll> }) {
   const story = useStory()
   const sound = useSound()
   const studio = useStudio()
@@ -31,15 +33,18 @@ export function useClipDrag(view: { pixels(): number; snaps(): boolean }) {
   function grab(event: PointerEvent, clip: number, part: Part = 'whole') {
     if ((event.pointerType === 'touch' && part === 'whole') || event.button) return // a finger scrolls; the strip above has the same settings
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    drag.value = { part, x: event.clientX, y: event.clientY, clip, by: 0, moved: false }
+    drag.value = { part, x: event.clientX + view.scrolled(), y: event.clientY, clip, by: 0, moved: false }
   }
-  function move({ clientX, clientY, altKey }: PointerEvent) {
+  function move(event: PointerEvent) {
+    const { clientX, clientY, altKey } = event
     const held = drag.value
-    if (!held || (!held.moved && Math.hypot(clientX - held.x, clientY - held.y) < STARTS)) return
+    const x = clientX + view.scrolled()
+    if (!held || (!held.moved && Math.hypot(x - held.x, clientY - held.y) < STARTS)) return
+    view.edge.hold(clientX, () => move(event))
     const clip = sound.clips[held.clip]!
     const edit = editOf(clip.id)
     const snaps = view.snaps() !== altKey
-    const wanted = (clientX - held.x) / view.pixels()
+    const wanted = (x - held.x) / view.pixels()
     const [from, length] = [sound.startOf(clip), seconds(clip.sound)]
     /** To the needle when an edge comes near it, else to a round number. */
     const drawn = (by: number, edges: readonly number[], round: number) => {
@@ -62,6 +67,7 @@ export function useClipDrag(view: { pixels(): number; snaps(): boolean }) {
     drag.value = { ...held, by, moved: true }
   }
   function drop() {
+    view.edge.release()
     const held = drag.value
     drag.value = undefined
     if (!held?.moved || !held.by) return
@@ -76,6 +82,10 @@ export function useClipDrag(view: { pixels(): number; snaps(): boolean }) {
       goes: { fade: [comes, goes + held.by] as const },
     }[held.part])
   }
+  function cancel() {
+    view.edge.release()
+    drag.value = undefined
+  }
   const by = (i: number, part: Part) => (drag.value?.clip === i && drag.value.part === part ? drag.value.by : 0)
   /** How far a clip is moved, and how much longer it is, while something is dragged. */
   function shift(i: number) {
@@ -84,5 +94,5 @@ export function useClipDrag(view: { pixels(): number; snaps(): boolean }) {
     if (held.part === 'whole') return held.by
     return i === held.clip ? 0 : by(held.clip, 'end') - by(held.clip, 'start')
   }
-  return { drag, grab, move, drop, cancel: () => (drag.value = undefined), by, shift, growth: (i: number) => by(i, 'end') - by(i, 'start') }
+  return { drag, grab, move, drop, cancel, by, shift, growth: (i: number) => by(i, 'end') - by(i, 'start') }
 }

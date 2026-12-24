@@ -121,8 +121,7 @@ async function accept(offer: VoiceSample, remake = false) {
 </template>
 
 <style scoped>
-dialog { inline-size: min(40rem, calc(100vw - 1.5rem)); max-block-size: calc(100dvh - 1.5rem); padding: 1.25rem 1.5rem 1.5rem; border: 0; border-radius: 1rem; background: var(--surface); color: var(--text); }
-dialog::backdrop { background: var(--veil); }
+dialog { inline-size: min(40rem, calc(100vw - 1.5rem)); max-block-size: calc(100dvh - 1.5rem); padding: 1.25rem 1.5rem 1.5rem; }
 form { display: grid; gap: 1.1rem; }
 header { display: flex; align-items: center; justify-content: space-between; }
 fieldset { border: 0; min-inline-size: 0; }

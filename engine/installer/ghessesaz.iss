@@ -28,6 +28,9 @@ Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=force
 RestartApplications=no
+; Persian whatever the language of Windows; /LANG=en gives English.
+ShowLanguageDialog=no
+LanguageDetectionMethod=none
 
 [Languages]
 Name: "fa"; MessagesFile: "Farsi.isl"
@@ -56,11 +59,34 @@ Name: "{autodesktop}\{cm:Name}"; Filename: "{app}\ghessesaz.exe"; Tasks: desktop
 [Run]
 Filename: "{app}\ghessesaz.exe"; Description: "{cm:LaunchProgram,{cm:Name}}"; Flags: nowait postinstall skipifsilent
 
+[UninstallDelete]
+; The log of the program. Stories are in the browser, models are asked about below.
+Type: filesandordirs; Name: "{localappdata}\Ghessesaz"
+
 [Code]
+// A running program holds its files. It has no window to close, so it is asked to through --quit.
+procedure CloseProgram();
+var
+  Exe: String;
+  Code: Integer;
+begin
+  Exe := ExpandConstant('{app}\ghessesaz.exe');
+  if FileExists(Exe) then
+    Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  CloseProgram();
+  Result := '';
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Models: String;
 begin
+  if Step = usUninstall then
+    CloseProgram();
   Models := ExpandConstant('{%USERPROFILE}\.ghessesaz\models');
   if (Step = usPostUninstall) and DirExists(Models) and not UninstallSilent then
     if MsgBox(FmtMessage(CustomMessage('DeleteModels'), [Models]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then

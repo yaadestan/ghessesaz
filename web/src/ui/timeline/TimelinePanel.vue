@@ -17,6 +17,7 @@ import { useStudio } from '../stores/studio'
 import { stored } from '../stored'
 import ClipTools from './ClipTools.vue'
 import OverviewStrip from './OverviewStrip.vue'
+import { edgeScroll } from './edgeScroll'
 import { marks } from './ruler'
 import TrackHead from './TrackHead.vue'
 import TransportBar from './TransportBar.vue'
@@ -80,7 +81,15 @@ const frame = computed(() => ({ from: scrolled.value / pixels.value, to: Math.mi
 const follow = () => ((scrolled.value = view.value?.scrollLeft ?? 0), (width.value = room()))
 const watcher = new ResizeObserver(follow)
 onMounted(() => watcher.observe(view.value!))
-onBeforeUnmount(() => watcher.disconnect())
+onBeforeUnmount(() => {
+  watcher.disconnect()
+  letGo()
+})
+/** What is dragged to an end of the view takes the view along. */
+const edge = edgeScroll(() => view.value!, () => {
+  const { left } = view.value!.getBoundingClientRect()
+  return [left + (heads.value?.offsetWidth ?? 0), left + view.value!.clientWidth]
+})
 const goTo = (time: number) => (view.value!.scrollLeft = time * pixels.value)
 function wheel(event: WheelEvent) {
   if (!event.ctrlKey) return
@@ -92,9 +101,9 @@ const ticks = computed(() => marks(sound.length, pixels.value))
 const x = (time: number) => `${time * pixels.value}px`
 watch(() => sound.at, (now) => {
   const box = view.value
-  if (!box || !sound.isPlaying) return
+  if (!box || scrubbing) return
   const head = now * pixels.value - box.scrollLeft
-  if (head > room() * 0.92 || head < 0) box.scrollLeft = now * pixels.value - room() * 0.1
+  if (head > room() * (sound.isPlaying ? 0.92 : 1) || head < 0) box.scrollLeft = now * pixels.value - room() * 0.1
 })
 /** The line chosen in the script is brought into sight here too. */
 watch(() => desk.clipId, async (id) => {
@@ -102,20 +111,38 @@ watch(() => desk.clipId, async (id) => {
   if (id && !drag.value) document.getElementById(`clip-${id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 })
 
-const { drag, grab, move, drop, cancel, by, shift, growth } = useClipDrag({ pixels: () => pixels.value, snaps: () => look.value.snaps })
+const { drag, grab, move, drop, cancel, by, shift, growth } = useClipDrag({ pixels: () => pixels.value, snaps: () => look.value.snaps, scrolled: () => view.value?.scrollLeft ?? 0, edge })
 const fadeOf = ({ id }: Clip, i: number) => [(story.project.edits[id]?.fade?.[0] ?? 0) + by(i, 'comes'), (story.project.edits[id]?.fade?.[1] ?? 0) + by(i, 'goes')] as const
 
 const timeAt = (event: MouseEvent) => (event.clientX - view.value!.getBoundingClientRect().left + view.value!.scrollLeft - (heads.value?.offsetWidth ?? 0)) / pixels.value
 /** Where a marked stretch began, while it is being drawn with Shift. */
 let marking: number | undefined
+let scrubbing: AbortController | undefined
+/** The needle follows the pointer until it is let go, wherever on the screen that is. */
 function scrub(event: PointerEvent) {
-  if (event.button > 0) return
-  const time = Math.max(0, Math.min(sound.length, timeAt(event)))
-  if (event.type === 'pointerdown') {
-    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    marking = event.shiftKey ? time : undefined
-    if (marking !== undefined) return (sound.loop = undefined)
-  } else if (!event.buttons) return
+  if (event.button) return
+  letGo()
+  scrubbing = new AbortController()
+  const { signal } = scrubbing
+  window.addEventListener('pointermove', (moved) => {
+    if (!moved.buttons) return letGo()
+    edge.hold(moved.clientX, () => pointTo(timeAt(moved)))
+    pointTo(timeAt(moved))
+  }, { signal })
+  window.addEventListener('pointerup', letGo, { signal })
+  window.addEventListener('pointercancel', letGo, { signal })
+  marking = event.shiftKey ? within(timeAt(event)) : undefined
+  if (marking === undefined) pointTo(timeAt(event))
+  else sound.loop = undefined
+}
+function letGo() {
+  scrubbing?.abort()
+  scrubbing = undefined
+  edge.release()
+}
+const within = (time: number) => Math.max(0, Math.min(sound.length, time))
+function pointTo(at: number) {
+  const time = within(at)
   if (marking === undefined) return sound.goTo(time)
   if (Math.abs(time - marking) * pixels.value > 3) sound.loop = { from: Math.min(time, marking), to: Math.max(time, marking) }
 }
@@ -136,7 +163,7 @@ const placeMenu = (event: MouseEvent) => openMenu(event, 'تایم‌لاین', 
     <div v-show="open" ref="view" class="view" @scroll.passive="follow" dir="ltr" role="group" aria-label="ترک‌های قصه" @wheel="wheel">
       <div class="sheet" :style="{ '--length': x(sound.length), '--grid': x(ticks[1]?.at ?? 1) }">
         <div ref="heads" class="corner" />
-        <div class="ruler" @pointerdown="scrub" @pointermove="scrub" @contextmenu="placeMenu">
+        <div class="ruler" @pointerdown="scrub" @contextmenu="placeMenu">
           <em v-if="sound.loop" :style="{ left: x(sound.loop.from), width: x(sound.loop.to - sound.loop.from) }" />
           <span v-for="mark in ticks" :key="mark.at" :style="{ left: x(mark.at) }">{{ mark.label }}</span>
           <button v-for="{ title, from } in sound.chapters" :key="from" type="button" class="chapter" :title="`فصل: ${title}`" :style="{ left: x(from) }" @pointerdown.stop @click="sound.goTo(from)"><Bookmark :size="13" aria-hidden="true" /><span dir="rtl">{{ title }}</span></button>

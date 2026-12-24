@@ -29,6 +29,8 @@
   --good: light-dark(#00626b, #74d9d0);
   --glow: light-dark(#c24400, #ff9d57);
   --veil: rgb(20 10 24 / 0.6);
+  /* What lies over the page: a thin frame, and a shadow that lifts it. */
+  --lifted: 0 0 0 1px light-dark(rgb(44 20 48 / 0.05), rgb(255 255 255 / 0.05)) inset, 0 0.3rem 0.8rem light-dark(rgb(44 20 48 / 0.12), rgb(0 0 0 / 0.35)), 0 1.2rem 3rem light-dark(rgb(44 20 48 / 0.2), rgb(0 0 0 / 0.55));
   --shade: light-dark(rgb(44 20 48 / 0.18), rgb(0 0 0 / 0.5));
   --lane: light-dark(#ece6f0, #251c2a);
   --clip: light-dark(#ffffff, #1e1722);
@@ -82,8 +84,9 @@ summary { display: inline-flex; align-items: center; gap: 0.4rem; min-block-size
 code { font: inherit; padding: 0.1rem 0.5rem; border-radius: 0.3rem; background: var(--hover); }
 kbd { display: inline-block; min-inline-size: 1.8em; padding: 0 0.45em; border: 1px solid var(--line); border-block-end-width: 3px; border-radius: 0.35rem; background: var(--field); font: 600 0.8125rem/1.7 'Vazirmatn', sans-serif; text-align: center; }
 
-[popover] { border: 1px solid var(--line); border-radius: 0.75rem; background: var(--surface); color: var(--text); }
-.menu:popover-open { position-area: block-end span-inline-start; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; margin: 0.3rem 0; padding: 0.35rem; display: grid; min-inline-size: 12rem; box-shadow: 0 0.5rem 0 var(--shade); }
+[popover], dialog { border: 1px solid var(--line); border-radius: 0.9rem; background: var(--surface); color: var(--text); box-shadow: var(--lifted); }
+dialog::backdrop { background: var(--veil); backdrop-filter: blur(3px); }
+.menu:popover-open { position-area: block-end span-inline-start; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; margin: 0.3rem 0; padding: 0.35rem; display: grid; min-inline-size: 12rem; }
 .menu button, .menu .button { justify-content: start; border-color: transparent; background: none; }
 .menu button:hover:not(:disabled), .menu .button:hover { background: var(--hover); }
 

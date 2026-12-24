@@ -23,8 +23,7 @@ defineExpose({ show: () => dialog.value?.showModal() })
 </template>
 
 <style scoped>
-dialog { inline-size: min(58rem, calc(100vw - 2rem)); max-block-size: calc(100dvh - 2rem); padding: 0; border: 0; border-radius: 1rem; background: var(--surface); color: var(--text); }
-dialog::backdrop { background: var(--veil); }
+dialog { inline-size: min(58rem, calc(100vw - 2rem)); max-block-size: calc(100dvh - 2rem); padding: 0; }
 .inside { display: grid; gap: 0.75rem; padding: 1.5rem; }
 header { display: flex; justify-content: space-between; }
 .groups { columns: 22rem; column-gap: 2.5rem; }

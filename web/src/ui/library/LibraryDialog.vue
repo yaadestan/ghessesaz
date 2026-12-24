@@ -24,8 +24,7 @@ watch(() => library.wish, async (wish) => {
 </template>
 
 <style scoped>
-dialog { inline-size: min(78rem, calc(100vw - 1.5rem)); max-inline-size: none; block-size: min(52rem, calc(100dvh - 1.5rem)); max-block-size: none; padding: 1rem 1.25rem; border: 0; border-radius: 1rem; background: var(--surface); color: var(--text); }
+dialog { inline-size: min(78rem, calc(100vw - 1.5rem)); max-inline-size: none; block-size: min(52rem, calc(100dvh - 1.5rem)); max-block-size: none; padding: 1rem 1.25rem; }
 dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.75rem; }
-dialog::backdrop { background: var(--veil); }
 header { display: flex; align-items: center; justify-content: space-between; }
 </style>

@@ -31,6 +31,8 @@ def pack() -> None:
             f"--distpath={HERE / 'dist'}",
             f"--workpath={HERE / 'build'}",
             f"--specpath={HERE / 'build'}",
+            # On Windows the program has an icon beside the clock instead of a console; see ghessesaz_engine/desktop.py.
+            *(["--noconsole"] if sys.platform == "win32" else []),
         ]
     )
 

@@ -273,9 +273,8 @@ function press(event: KeyboardEvent) {
 </template>
 
 <style scoped>
-dialog { inline-size: min(80rem, calc(100vw - 1rem)); max-inline-size: none; max-block-size: calc(100dvh - 1rem); padding: 0.75rem 1.25rem 1.25rem; overflow: auto; border: 0; border-radius: 1rem; }
+dialog { inline-size: min(80rem, calc(100vw - 1rem)); max-inline-size: none; max-block-size: calc(100dvh - 1rem); padding: 0.75rem 1.25rem 1.25rem; overflow: auto; }
 dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 0.75rem; align-content: start; }
-dialog::backdrop { background: var(--veil); }
 header, .listen, .part-tools, .chips, .fades { display: flex; align-items: center; gap: 0.5rem; }
 h2 { display: flex; flex: 1; align-items: center; gap: 0.5rem; min-inline-size: 0; overflow: hidden; font-size: 1.1rem; text-overflow: ellipsis; white-space: nowrap; }
 .listen { flex-wrap: wrap; }

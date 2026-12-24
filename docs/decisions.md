@@ -18,6 +18,9 @@
 | A new pronunciation holds for one place unless the user says otherwise | «تور» and «تورِ» stand in one sentence. |
 | Drawing out a word changes the sound, not the text | Pokka has no such control, and stretched letters sound coy. |
 | Simple music and effects are made by code | They work offline on every device and are free of licences. Generated music of a model sounds better, but costs money or a large download. |
+| The Windows program is an icon beside the clock and a browser window in app mode (the default browser, else Edge), not a web view | Stories are in the browser's IndexedDB. A web view (pywebview, Electron) has storage of its own, so everyone who made stories in the browser would see an empty library. Downloads, the microphone and file inputs also work as they already do. |
+| The port never changes by itself | The browser keeps the stories under the address, port included. A taken port is told to the user. |
+| The icon beside the clock is made with ctypes | A menu of three items needs no library (pystray would add Pillow). |
 | The loudspeaker is woken before a sound | Wireless ones sleep when it is quiet and swallow the first half second. |
 | An overlap is kept on the line, not in the `Edit` of its segment | An edit is keyed by the segment's text, so new words would lose it. It is said as «jumps in by so many seconds» or «together», so it stays right when a line is made again. |
 | Seconds of an overlap count from where the earlier voice falls silent | Takes end with a little silence; counted from the end of the file, a short overlap would not be heard. |

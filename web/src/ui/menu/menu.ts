@@ -25,6 +25,10 @@ export interface Section {
 interface Spot {
   x: number
   y: number
+  /** The colour of what was clicked, for a character its own. */
+  ink?: string
+  /** Opened with the keyboard, which then needs to see where it is. */
+  keyed?: boolean
 }
 interface Menu extends Spot {
   title: string
@@ -41,9 +45,10 @@ export function spotOf(event: Event): Spot {
   event.preventDefault()
   event.stopPropagation()
   const { clientX = 0, clientY = 0 } = event as Partial<MouseEvent>
-  const box = (event.currentTarget as Element).getBoundingClientRect()
+  const target = event.currentTarget as Element
+  const box = target.getBoundingClientRect()
   const pointed = event.type === 'contextmenu' && (clientX || clientY)
-  return { x: pointed ? clientX : box.right, y: pointed ? clientY : box.bottom + 4 }
+  return { x: pointed ? clientX : box.right, y: pointed ? clientY : box.bottom + 4, ink: getComputedStyle(target).getPropertyValue('--voice'), keyed: !clientX && !clientY }
 }
 
 export function openMenu(where: Event | Spot, title: string, sections: Section[]) {
