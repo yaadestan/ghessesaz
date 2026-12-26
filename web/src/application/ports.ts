@@ -213,3 +213,11 @@ export interface Assistant {
   /** The whole answer; `onText` gets it as it grows. */
   ask(messages: readonly Message[], onText: (soFar: string) => void, signal: AbortSignal): Promise<string>
 }
+
+/** A folder of the user's voices outside of the browser; see domain/library/voiceFolder.ts for its layout. */
+export interface VoiceFolder {
+  list(): Promise<{ folder: string; files: { path: string; size: number; changedAt: number }[] }>
+  read(path: string): Promise<ArrayBuffer>
+  /** Opens it in the window of the system. */
+  show(): Promise<void>
+}

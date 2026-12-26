@@ -35,6 +35,8 @@ export interface Asset {
   prompt?: string
   /** Missing for the user's own sounds. */
   credit?: Credit
+  /** The file in the folder of voices that it was read from, as it was then. */
+  origin?: string
   /** It comes with the program; this is its file. */
   file?: string
 }

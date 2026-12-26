@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { Archive, Download, EllipsisVertical, FileUp, FolderUp, Globe, LibraryBig, Mic, PencilLine, Search, Sparkles, Square, Star, Trash2, X } from '@lucide/vue'
+import { Archive, Download, FolderOpen, EllipsisVertical, FileUp, FolderUp, Globe, LibraryBig, Mic, PencilLine, Search, Sparkles, Square, Star, Trash2, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { KIND_IDS, KINDS, type Asset, type Kind } from '@/domain/library/asset'
 import { searchAssets, tagsOf, type Order } from '@/domain/library/search'
+import type { Placed } from '@/domain/library/voiceFolder'
 import { MOODS } from '@/domain/story/mood'
 import { Microphone } from '@/infrastructure/audio/microphone'
+import { chosenFiles, droppedFiles } from '@/infrastructure/storage/droppedFiles'
 import { askText } from '../ask'
 import PlayButton from '../components/PlayButton.vue'
 import { clock, fa } from '../digits'
 import { download } from '../download'
 import { openMenu, when } from '../menu/menu'
 import { usePlayer } from '../player'
+import { voiceFolder } from '../services'
 import { useLibrary } from '../stores/library'
+import { useSettings } from '../stores/settings'
 import AssetDetails from './AssetDetails.vue'
 import FoundSounds from './FoundSounds.vue'
 import MakeSound from './MakeSound.vue'
@@ -19,6 +23,7 @@ import { KIND_ICONS } from './kinds'
 
 /** All sounds of the user in one place: search, sort, tag, and look for new ones on the internet. The studio opens the same view to fill a place in a story. */
 const library = useLibrary()
+const settings = useSettings()
 const { toggle, playing, stop } = usePlayer()
 const query = ref(library.wish?.query ?? '')
 const kind = ref<Kind | undefined>(library.wish?.kind)
@@ -87,7 +92,7 @@ function press(event: KeyboardEvent, asset: Asset) {
 // New sounds
 const over = ref(false)
 const microphone = ref<Microphone>()
-async function bring(files: readonly File[]) {
+async function bring(files: readonly Placed<File>[]) {
   const added = await library.bring(files, library.wish?.kind)
   if (added?.length) show(added)
 }
@@ -108,14 +113,17 @@ function made(count: number) {
 }
 const chooseFiles = (event: Event) => {
   const input = event.target as HTMLInputElement
-  const files = [...(input.files ?? [])]
+  const files = chosenFiles(input.files ?? [])
   input.value = ''
   return bring(files)
 }
-const drop = (event: DragEvent) => {
+const drop = async (event: DragEvent) => {
   over.value = false
-  return bring([...(event.dataTransfer?.files ?? [])])
+  if (event.dataTransfer) await bring(await droppedFiles(event.dataTransfer))
 }
+/** The folder of voices of this computer; whoever comes back from its window finds here what was put into it. */
+const openFolder = () => library.attempt('باز کردن پوشه', () => voiceFolder.show())
+const readFolder = () => settings.engineFound && !library.busy && library.refreshFolder()
 async function record() {
   try {
     if (!microphone.value) return void (microphone.value = await Microphone.start())
@@ -138,12 +146,15 @@ function restore(event: Event) {
 
 onMounted(async () => {
   await library.open()
+  void readFolder()
+  addEventListener('focus', readFolder)
   // A question that the library cannot answer goes to the internet at once.
   if (library.wish && query.value && !shown.value.length) place.value = 'online'
   field.value?.focus({ preventScroll: true })
 })
 onBeforeUnmount(() => {
   stop()
+  removeEventListener('focus', readFolder)
   void microphone.value?.stop()
 })
 </script>
@@ -170,7 +181,8 @@ onBeforeUnmount(() => {
       </div>
       <div class="bring">
         <label class="button"><FileUp :size="18" aria-hidden="true" />فایل صدا<input type="file" accept="audio/*" multiple @change="chooseFiles" /></label>
-        <label class="button"><FolderUp :size="18" aria-hidden="true" />پوشه<input type="file" webkitdirectory multiple @change="chooseFiles" /></label>
+        <label class="button" title="برای هر صدا یک پوشه و برای هر لحن یک فایل: سارا/خوشحال.mp3"><FolderUp :size="18" aria-hidden="true" />آوردن پوشه<input type="file" webkitdirectory multiple @change="chooseFiles" /></label>
+        <button v-if="settings.engineFound" type="button" title="هر صدایی در این پوشه بگذاری، خودش به کتابخانه می‌آید" @click="openFolder"><FolderOpen :size="18" aria-hidden="true" />پوشهٔ صداهای من</button>
         <button type="button" :class="{ live: microphone }" @click="record"><component :is="microphone ? Square : Mic" :size="18" aria-hidden="true" />{{ microphone ? 'پایان ضبط' : 'ضبط' }}</button>
         <template v-if="!library.wish">
           <button type="button" class="bare" @click="backup"><Download :size="18" aria-hidden="true" />پشتیبان</button>
@@ -205,6 +217,7 @@ onBeforeUnmount(() => {
     </div>
 
     <p v-if="library.busy" class="note" role="status">{{ library.busy }}…</p>
+    <p v-else-if="library.notice && !library.error" class="note" role="status">{{ library.notice }} <button type="button" class="bare" @click="library.notice = ''">باشد</button></p>
     <p v-else-if="library.error" class="note warn" role="alert">{{ library.error }} <button type="button" class="bare" @click="library.error = ''">باشد</button></p>
   </div>
 </template>

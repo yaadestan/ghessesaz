@@ -17,6 +17,7 @@ from .mcp_api import add_mcp
 from .models import ModelStore
 from .sounds import LONGEST, Kind, SoundMaker
 from .speech import LATENT_SIZE, Speaker
+from .voices import voices_router
 
 RATE = 24_000
 # Raised when the page needs something new of the engine; 2: phoneme tokens in Persian text, 3: sounds and music,
@@ -131,7 +132,9 @@ def create_app(
         require(sounds_of(kind))
         return _raw(maker.make(kind, prompt, seconds, seed))
 
-    app.include_router(keep_router(stories or default_folder()))
+    kept = stories or default_folder()
+    app.include_router(keep_router(kept))
+    app.include_router(voices_router(kept / "صداها"))
 
     add_mcp(app, page)
     models.root.mkdir(parents=True, exist_ok=True)

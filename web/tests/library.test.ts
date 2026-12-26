@@ -4,6 +4,7 @@ import { actorsOf } from '@/domain/library/actor'
 import { creditLine, guessKind, guessTags, isFree, tidyTags, type Asset } from '@/domain/library/asset'
 import { searchAssets, tagsOf } from '@/domain/library/search'
 import { inEnglish } from '@/domain/library/soundWords'
+import { voicesIn } from '@/domain/library/voiceFolder'
 
 const asset = (name: string, by: Partial<Asset> = {}): Asset => ({ id: name, kind: 'effect', name, tags: [], seconds: 2, favourite: false, addedAt: 0, ...by })
 const all = [
@@ -59,4 +60,18 @@ it('a kept character has the newest clip of each mood, without spare ones', () =
   const actors = actorsOf([clip('old', 'neutral', 1), clip('new', 'neutral', 3), clip('sad', 'sad', 2), clip('spare', 'neutral', 9, 'v1', { spare: true }), clip('other', 'neutral', 5, 'v2'), clip('no calm clip', 'sad', 7, 'v3'), asset('rain')])
   expect(actors.map(({ id }) => id)).toEqual(['v2', 'v1'])
   expect(actors[1]!.clips.map(({ name }) => name).sort()).toEqual(['new', 'sad'])
+})
+
+it('a folder for each voice and a file for each mood become voices', () => {
+  const found = (...paths: string[]) => voicesIn(paths.map((path) => ({ path, file: path })))
+  const { voices, others } = found('صداها/سارا/خوشحال.mp3', 'صداها/سارا/معمولی.mp3', 'صداها/سارا/خوشحال ۲.mp3', 'Voices/Ali/Neutral.WAV', 'Voices/Ali/sad (2).wav', 'صداها/باران.mp3', 'افکت/خنده بچه.mp3')
+  expect(voices.map(({ name }) => name).toSorted()).toEqual(['Ali', 'سارا'])
+  expect(voices.find(({ name }) => name === 'سارا')!.clips.map(({ mood, nth }) => `${mood}${nth}`).toSorted()).toEqual(['happy0', 'happy1', 'neutral0'])
+  expect(others.map(({ path }) => path).toSorted()).toEqual(['افکت/خنده بچه.mp3', 'صداها/باران.mp3'])
+  // The mood as a folder, or behind the name
+  expect(found('سارا/غمگین/a.mp3', 'سارا/معمولی/b.mp3').voices[0]!.clips).toHaveLength(2)
+  expect(found('همه/سارا - هیجان‌زده.mp3', 'همه/سارا - معمولی.mp3').voices[0]).toMatchObject({ name: 'سارا', clips: [{ mood: 'neutral' }, { mood: 'excited' }] })
+  // Without a calm clip the nearest one speaks for it; a lone sound with the name of a mood is no voice.
+  expect(found('سارا/عصبانی.mp3', 'سارا/آرام.mp3').voices[0]!.clips.find(({ mood }) => mood === 'neutral')!.path).toBe('سارا/آرام.mp3')
+  expect(found('آهنگ/شاد.mp3').voices).toEqual([])
 })

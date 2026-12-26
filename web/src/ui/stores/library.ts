@@ -6,9 +6,13 @@ import { hertz, measureVoice } from '@/domain/audio/acoustics'
 import { seconds, type Samples } from '@/domain/audio/signal'
 import { guessKind, guessTags, KINDS, tidyTags, type Asset, type Kind } from '@/domain/library/asset'
 import type { Part } from '@/domain/library/soundBrief'
+import { voicesIn, type FolderClip, type FolderVoice, type Placed } from '@/domain/library/voiceFolder'
+import { cutReference } from '@/domain/casting/voiceSample'
+import { MOODS, type Mood } from '@/domain/story/mood'
 import { decode } from '@/infrastructure/audio/codec'
 import { packLibrary, unpackLibrary } from '@/infrastructure/storage/backupFile'
-import { assetStore, soundAt } from '../services'
+import { fa } from '../digits'
+import { assetStore, soundAt, voiceFolder } from '../services'
 
 /** A sound from the library, for a place in a story. */
 export interface Chosen {
@@ -28,6 +32,7 @@ interface Wish {
 const LONGEST = 300 // seconds
 const DEEP = 150 // Hz; below it a voice is called deep
 const HIGH = 230
+const folderId = (name: string, mood: Mood, nth: number) => `folder-${name}-${mood}-${nth}`
 const EXTENSION = /\.(?:mp3|wav|ogg|oga|opus|m4a|aac|flac|webm)$/iu
 
 const voiceTags = (sound: Samples): string[] => {
@@ -42,6 +47,8 @@ export const useLibrary = defineStore('library', () => {
   const wish = shallowRef<Wish>()
   const busy = ref('')
   const error = ref('')
+  /** What was done, when it needs a word. */
+  const notice = ref('')
   let opened: Promise<void> | undefined
 
   /** Reads the descriptions once. What the user changed about a sound of the program takes its place. */
@@ -98,23 +105,66 @@ export const useLibrary = defineStore('library', () => {
     }
   }
 
-  /** Files of the user; the folders they are in become tags. */
-  const bring = (files: readonly File[], kind?: Kind) =>
+  /** A voice of a folder becomes a character with its moods. The same folder again renews it. */
+  async function keepVoice<T>({ name, clips }: FolderVoice<T>, soundOfFile: (clip: FolderClip<T>) => Promise<Samples | undefined>, originOf: (clip: FolderClip<T>) => string | undefined = () => undefined): Promise<Asset[]> {
+    const kept: Asset[] = []
+    for (const clip of clips) {
+      const { mood, nth } = clip
+      const id = folderId(name, mood, nth)
+      const origin = originOf(clip)
+      const known = assets.value.find((asset) => asset.id === id)
+      if (known && origin && known.origin === origin) continue
+      const sound = await soundOfFile(clip)
+      if (!sound) continue
+      const actor = { id: `folder-${name}`, name, source: 'uploaded' as const, ...(nth && { spare: true as const }) }
+      kept.push(await keep(cutReference(sound), { id, kind: 'voice', mood, name: `${name}، ${MOODS[mood]}`, tags: [name], favourite: known?.favourite ?? false, actor, ...(origin && { origin }) }))
+    }
+    return kept
+  }
+
+  /** Files of the user. A folder of voices becomes characters (see voiceFolder.ts); of the others, the folders they are in become tags. */
+  const bring = (files: readonly Placed<File>[], kind?: Kind) =>
     attempt('آوردن فایل‌ها', async () => {
+      await open()
+      notice.value = ''
       const added: Asset[] = []
       const failed: string[] = []
-      for (const [i, file] of files.entries()) {
-        if (!file.type.startsWith('audio/') && !EXTENSION.test(file.name)) continue
-        busy.value = `آوردن فایل ${(i + 1).toLocaleString('fa')} از ${files.length.toLocaleString('fa')}`
-        const folders = file.webkitRelativePath.split('/').slice(1, -1)
-        const inFolder = (Object.keys(KINDS) as Kind[]).find((id) => folders.some((folder) => folder === KINDS[id] || folder.toLowerCase().startsWith(id)))
+      const sounds = files.filter(({ file }) => file.type.startsWith('audio/') || EXTENSION.test(file.name))
+      let done = 0
+      const read = async ({ file }: Placed<File>) => {
+        busy.value = `آوردن فایل ${fa(++done)} از ${fa(sounds.length)}`
         const sound = await file.arrayBuffer().then(decode).catch(() => undefined)
-        if (sound) added.push(await keep(sound, { name: file.name.replace(EXTENSION, '').replace(/_/gu, ' '), tags: folders, kind: kind ?? inFolder }))
-        else failed.push(file.name)
+        if (!sound) failed.push(file.name)
+        return sound
       }
+      const { voices, others } = kind && kind !== 'voice' ? { voices: [], others: sounds } : voicesIn(sounds)
+      for (const voice of voices) added.push(...(await keepVoice(voice, read)))
+      for (const placed of others) {
+        const folders = placed.path.split('/').slice(1, -1)
+        const inFolder = (Object.keys(KINDS) as Kind[]).find((id) => folders.some((folder) => folder === KINDS[id] || folder.toLowerCase().startsWith(id)))
+        const sound = await read(placed)
+        if (sound) added.push(await keep(sound, { name: placed.file.name.replace(EXTENSION, '').replace(/_/gu, ' '), tags: folders, kind: kind ?? inFolder }))
+      }
+      if (voices.length) notice.value = `${voices.length > 1 ? `${fa(voices.length)} صدا` : `صدای «${voices[0]!.name}»`} با لحن‌هایش آمد. در کارت هر نقش، «از شخصیت‌های من» را باز کن.`
       if (failed.length) throw new Error(`این فایل‌ها باز نشدند: ${failed.join('، ')}`)
+      if (!sounds.length) throw new Error('در این پوشه فایل صدا نبود.')
       return added
     })
+
+  /** What is new or changed in the folder of voices on this computer comes in, and what was taken out of it goes. */
+  const readFolder = async () => {
+    const { files } = await voiceFolder.list()
+    await open()
+    const { voices } = voicesIn(files.map((file) => ({ file, path: file.path })))
+    for (const voice of voices) {
+      busy.value = `خواندن صدای «${voice.name}»`
+      await keepVoice(voice, ({ path }) => voiceFolder.read(path).then(decode).catch(() => undefined), ({ file }) => `${file.path}|${file.size}|${file.changedAt}`)
+    }
+    const there = new Set(voices.flatMap(({ name, clips }) => clips.map(({ mood, nth }) => folderId(name, mood, nth))))
+    const gone = assets.value.filter(({ id, origin }) => origin && !there.has(id)).map(({ id }) => id)
+    if (gone.length) await remove(gone)
+  }
+  const refreshFolder = () => attempt('خواندن پوشهٔ صداها', readFolder)
 
   /** A sound of the internet comes into the library with the name of its maker. The same one comes only once. */
   async function fetchFound(found: FoundSound, kind?: Kind): Promise<Asset | undefined> {
@@ -164,6 +214,6 @@ export const useLibrary = defineStore('library', () => {
     wanted.answer({ asset, sound })
   }
 
-  return { assets, wish, busy, error, count: computed(() => assets.value.length), open, reload, attempt, soundOf, keep, archive, bring, fetchFound, edit, remove, isOwn, save, restore, choose, use }
+  return { assets, wish, busy, error, notice, count: computed(() => assets.value.length), open, reload, attempt, soundOf, keep, archive, bring, refreshFolder, fetchFound, edit, remove, isOwn, save, restore, choose, use }
 })
 

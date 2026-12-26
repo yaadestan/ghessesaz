@@ -13,7 +13,7 @@ import { plainText } from '@/domain/story/delivery'
 import { DiskKeeper } from '@/application/keepOnDisk'
 import { VoiceEar, VoiceSettler } from '@/application/settleVoices'
 import { StoryProduction } from '@/application/produceStory'
-import type { Assistant, AssetStore, OnProgress, SoundCleaner, SoundGenerator, SoundSource, SpeechModel, VoiceShelf, VoiceStudio } from '@/application/ports'
+import type { Assistant, AssetStore, OnProgress, SoundCleaner, SoundGenerator, SoundSource, SpeechModel, VoiceShelf, VoiceStudio, VoiceFolder } from '@/application/ports'
 import type { Samples } from '@/domain/audio/signal'
 import type { StockVoice } from '@/domain/casting/stockVoices'
 import { recipeAt } from '@/domain/synthesis/recipe'
@@ -21,6 +21,7 @@ import { decode } from '@/infrastructure/audio/codec'
 import { assess, synthesize } from '@/infrastructure/audio/render'
 import { engineIsRunning, modelReady, statusOf } from '@/infrastructure/engine/engineApi'
 import { EngineShelf } from '@/infrastructure/engine/engineShelf'
+import { EngineVoices } from '@/infrastructure/engine/engineVoices'
 import { EngineSounds } from '@/infrastructure/engine/engineSounds'
 import { EngineVoicePrinter } from '@/infrastructure/engine/engineVoicePrinter'
 import { EngineSpeechModel } from '@/infrastructure/engine/engineSpeechModel'
@@ -54,6 +55,7 @@ export const keeper = new DiskKeeper(new EngineShelf(), browserLinks, stories, a
 export const engineHasFolder = () => EngineShelf.isThere().catch(() => false)
 export const repository = keeper.watchStories(stories)
 export const assetStore: AssetStore = keeper.watchAssets(assets)
+export const voiceFolder: VoiceFolder = new EngineVoices()
 export const wikimedia: SoundSource = new WikimediaCommons()
 export const donatedVoices: SoundSource = new DonatedVoices()
 export const freesound = (key: string): SoundSource => new Freesound(key.trim())
