@@ -49,6 +49,10 @@ const whyNot = (error: unknown) =>
 
 const newId = () => crypto.randomUUID()
 const nameFor = (source: string) => titleOf(source) ?? 'قصهٔ بی‌نام'
+/** Up to version 0.2.5 the name of a story was the beginning of its first line. */
+const earlierNameFor = (source: string) => source.split('\n').map((line) => line.replace(/^[#\s`]+/u, '').replace(/^راوی\s*:\s*/u, '').trim()).find(Boolean)?.slice(0, 50)
+/** Nobody chose this title. */
+const isAutomatic = (title: string, source: string) => !title || title === nameFor(source) || title === earlierNameFor(source)
 
 export const useStory = defineStore('story', () => {
   const project = ref<Project>(newProject(newId()))
@@ -71,6 +75,9 @@ export const useStory = defineStore('story', () => {
   const problem = ref('')
   let writing: Promise<void> | undefined
   let unsaved = false
+  /** Takes that are not written down yet, by story and segment. */
+  const unwritten = new Map<string, { story: Project; segmentId: string }>()
+  const behind = () => unsaved || unwritten.size > 0
 
   const onShelf = (story: Project) => (shelf.value = [summaryOf(story), ...shelf.value.filter(({ id }) => id !== story.id)])
   function save(): Promise<void> {
@@ -78,20 +85,37 @@ export const useStory = defineStore('story', () => {
     unsaved = true
     return write()
   }
+  async function writeStory() {
+    unsaved = false
+    const now = plain(project.value)
+    try {
+      await repository.save(now)
+    } catch (error) {
+      unsaved = true
+      throw error
+    }
+    onShelf(now)
+  }
+  async function writeTakes(key: string, takes: { story: Project; segmentId: string }) {
+    unwritten.delete(key)
+    try {
+      await repository.saveTakes(toRaw(takes.story), takes.segmentId)
+    } catch (error) {
+      if (!unwritten.has(key)) unwritten.set(key, takes)
+      throw error
+    }
+  }
   /** Writes the story down. Changes that come while it is being written go together into the next writing. What could not be written is tried again with the next change. */
   function write(): Promise<void> {
     return (writing ??= (async () => {
       saving.value = true
       try {
-        while (unsaved) {
-          unsaved = false
-          const now = plain(project.value)
-          await repository.save(now)
-          onShelf(now)
+        while (behind()) {
+          if (unsaved) await writeStory()
+          for (const [key, takes] of unwritten) await writeTakes(key, takes)
         }
         problem.value = ''
       } catch (error) {
-        unsaved = true
         problem.value = `آخرین تغییرهای قصه ذخیره نشد. ${whyNot(error)}`
       } finally {
         saving.value = false
@@ -151,11 +175,11 @@ export const useStory = defineStore('story', () => {
   /** Puts another story on the desk, and tells whether it did: not when the user wanted yet another one meanwhile, and not when that would lose changes. */
   async function switchTo(find: () => Project | undefined | Promise<Project | undefined>): Promise<boolean> {
     const mine = ++turn
-    if (unsaved || writing) await write()
+    if (behind() || writing) await write()
     const next = await find()
     // What was changed while the other one was read.
-    if (unsaved || writing) await write()
-    if (!next || unsaved || mine !== turn) return false
+    if (behind() || writing) await write()
+    if (!next || behind() || mine !== turn) return false
     for (const [id, takes] of Object.entries(next.takes)) next.takes[id] = still(takes)
     project.value = next
     living.set(next.id, new WeakRef(toRaw(next)))
@@ -190,10 +214,9 @@ export const useStory = defineStore('story', () => {
 
   async function remove(id: string) {
     const here = project.value.id === id
-    if (here) {
-      await writing
-      unsaved = false
-    }
+    for (const [key, { story }] of unwritten) if (story.id === id) unwritten.delete(key)
+    await writing
+    if (here) unsaved = false
     await repository.remove(id)
     living.delete(id)
     await refresh()
@@ -205,15 +228,16 @@ export const useStory = defineStore('story', () => {
     const { title, source: before } = project.value
     const entries = script.recognised(project.value.entries, parseScript(source, newId))
     // A title that the user wrote stays.
-    await change({ source, title: !title || title === nameFor(before) ? nameFor(source) : title, entries, notes: parseNotes(source, charactersOf(entries)) })
+    await change({ source, title: isAutomatic(title, before) ? nameFor(source) : title, entries, notes: parseNotes(source, charactersOf(entries)) })
   }
 
-  /** A story of its own from a text; there is nothing before it to go back to. */
-  async function begin(source: string, withVoices = false) {
-    if (!(await start())) return
+  /** A story of its own from a text; there is nothing before it to go back to. Tells whether it is on the desk: see `switchTo`. */
+  async function begin(source: string, withVoices = false): Promise<boolean> {
+    if (!(await start())) return false
     await analyse(source)
     if (withVoices) await castWithStockVoices()
     past.value = []
+    return true
   }
 
   const editEntry = <T extends Entry>(id: string, by: Partial<T>) => change({ entries: script.change(project.value.entries, id, by) })
@@ -397,7 +421,8 @@ export const useStory = defineStore('story', () => {
     if (into !== project.value && removed(into)) return
     const target = owner(into)
     target.takes[segmentId] = into.takes[segmentId] = still(takes)
-    await repository.saveTakes(toRaw(target), segmentId)
+    unwritten.set(`${target.id} ${segmentId}`, { story: target, segmentId })
+    await write()
   }
   /** One more, beside those that are there. */
   const addTake = (segmentId: string, take: Take, into: Project = project.value) => setTakes(segmentId, [...(owner(into).takes[segmentId] ?? []), take], into)
@@ -433,10 +458,10 @@ export const useStory = defineStore('story', () => {
     await pin(segment.id, seed, into)
   }
 
-  async function dropTakes(segmentId: string, seeds: readonly number[]) {
-    if (seeds.includes(project.value.pins[segmentId]!)) project.value.pins = unpinned(project.value, segmentId)
-    await setTakes(segmentId, (project.value.takes[segmentId] ?? []).filter((take) => !seeds.includes(take.seed)))
-    await save()
+  async function dropTakes(segmentId: string, seeds: readonly number[], into: Project = project.value) {
+    const left = (owner(into).takes[segmentId] ?? []).filter((take) => !seeds.includes(take.seed))
+    const unpinning = putInto(into, (one) => void (seeds.includes(one.pins[segmentId]!) && (one.pins = unpinned(one, segmentId))))
+    await Promise.all([unpinning, setTakes(segmentId, left, into)])
   }
   const dropTake = (segmentId: string, seed: number) => dropTakes(segmentId, [seed])
 

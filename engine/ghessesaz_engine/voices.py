@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import unicodedata
 from collections.abc import Callable, Iterator
 from pathlib import Path, PureWindowsPath
 
@@ -46,10 +47,16 @@ def _show(folder: Path) -> None:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(folder)])
 
 
+def _plain(name: str) -> str:
+    """An Arabic keyboard writes other letters for «ک» and «ی», and a Mac takes letters apart."""
+    return unicodedata.normalize("NFC", name).replace("ك", "ک").replace("ي", "ی").lower()
+
+
 def _all_files(folder: Path, failed: Callable[[OSError], None]) -> Iterator[Path]:
     """In a steady order, and only what is really inside: links out of the folder are not followed."""
     for place, folders, names in os.walk(folder, onerror=failed):
-        folders.sort()
+        # Windows has junctions beside links, and `os.walk` goes into those.
+        folders[:] = sorted(name for name in folders if not Path(place, name).is_junction())
         yield from (Path(place, name) for name in sorted(names))
 
 
@@ -68,7 +75,7 @@ def list_voices(folder: Path) -> dict:
             complete = False
             break
         name = path.relative_to(root).as_posix()
-        card = path.name.lower() in CARDS
+        card = _plain(path.name) in CARDS
         if not card and path.suffix.lower() not in SOUNDS or path.is_symlink():
             continue
         try:

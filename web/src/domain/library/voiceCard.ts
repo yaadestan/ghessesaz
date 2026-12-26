@@ -16,7 +16,7 @@ const GENDER_WORDS: Record<Gender, RegExp> = { woman: /^(?:زن|زنان|زنا�
 /** The gender that a word means, as in a card or the name of a folder. */
 export const genderNamed = (word: string) => (Object.keys(GENDER_WORDS) as Gender[]).find((gender) => GENDER_WORDS[gender].test(word.trim()))
 
-const FILE = /^(?:کارت|card)\.txt$/iu
+const FILE = /^(?:[کك]ارت|card)\.txt$/iu
 export const isCardFile = (path: string) => FILE.test(path.split('/').at(-1)!.normalize('NFC'))
 
 const FIELDS: Record<string, keyof VoiceCard> = { نام: 'name', name: 'name', جنسیت: 'gender', gender: 'gender', سن: 'age', age: 'age', 'نقش‌ها': 'roles', نقشها: 'roles', نقش: 'roles', roles: 'roles', توضیح: 'about', about: 'about' }

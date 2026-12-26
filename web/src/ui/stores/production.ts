@@ -6,7 +6,7 @@ import { unsettled, type VoiceSettler } from '@/application/settleVoices'
 import { MOODS } from '@/domain/story/mood'
 import { clipOf, outdatedTakes, spokenFrom, validTakes, type Project } from '@/application/project'
 import { remedy, type Complaint } from '@/domain/production/revision'
-import type { Segment } from '@/domain/production/segment'
+import { segmentsOf, type Segment } from '@/domain/production/segment'
 import type { Take } from '@/domain/production/take'
 import { fa } from '../digits'
 import { clipPerformer, productionWith, recognizer, studioPerformer, voiceEar, voiceSettler } from '../services'
@@ -31,8 +31,10 @@ export const useProduction = defineStore('production', () => {
   const startedAt = ref(0)
   let stopper: AbortController | undefined
   let run: Promise<void> | undefined
+  /** How often the user stopped: what waited for its turn then is not made either. */
+  let stops = 0
   /** The story that the run makes; the user may open another one meanwhile. */
-  let runsFor = ''
+  const runsFor = ref({ id: '', title: '' })
   /** Who waits for the new takes of a segment. */
   const arrived = new Map<string, () => void>()
   /** What is made in this run, in order. It can grow while it is worked through. */
@@ -41,6 +43,8 @@ export const useProduction = defineStore('production', () => {
   const waiting = computed(() => new Set(queue.slice(place.value + 1).map(({ id }) => id)))
 
   const running = computed(() => Boolean(loading.value || working.value))
+  /** The name of the story that is being made, when another one is open. */
+  const elsewhere = computed(() => (running.value && runsFor.value.id !== story.project.id ? runsFor.value.title : ''))
   const remaining = computed(() => StoryProduction.remaining(story.project))
   const minutesLeft = computed(() => (done.value ? Math.ceil(((Date.now() - startedAt.value) / done.value) * (total.value - done.value) / 60_000) : undefined))
   /** How much of the story is made, from 0 to 1. */
@@ -63,10 +67,11 @@ export const useProduction = defineStore('production', () => {
 
   /** Makes these. While others are being made, they are next in line. */
   function make(segments: () => readonly Segment[]): Promise<void> {
-    if (run && runsFor !== story.project.id) {
+    if (run && runsFor.value.id !== story.project.id) {
       // Lines of another story wait for this run, and are made only if that story is still open then.
       const theirs = story.project.id
-      return run.then(() => (story.project.id === theirs ? make(segments) : undefined))
+      const before = stops
+      return run.then(() => (story.project.id === theirs && stops === before ? make(segments) : undefined))
     }
     if (run) {
       const added = segments().filter(({ id }) => !waiting.value.has(id))
@@ -74,7 +79,7 @@ export const useProduction = defineStore('production', () => {
       total.value += added.length
       return run
     }
-    runsFor = story.project.id
+    runsFor.value = { id: story.project.id, title: story.project.title }
     return (run = work(segments).finally(() => (run = undefined)))
   }
   /** Before a character speaks for the first time, the program looks for the sound that the model can keep to. */
@@ -150,19 +155,21 @@ export const useProduction = defineStore('production', () => {
   /** From wherever the story stands to its whole sound, with what the program thinks is right. Only for the free voices. */
   async function finishAlone() {
     if (paid.value) return
+    const { id } = story.project
     if (story.guesses) await story.trustGuesses()
-    if (story.silentCharacters.length) await useTroupe().castReady()
-    if (!missing.value) await makeStory()
+    if (story.project.id === id && story.silentCharacters.length) await useTroupe().castReady()
+    if (story.project.id === id && !missing.value) await makeStory()
   }
   /** Takes go out of the story. What ElevenLabs said was paid for, so it stays in the library. */
-  async function retire({ id, speaker, text, mood }: Segment, takes: readonly Take[]) {
-    for (const take of takes) if (take.by || take.voiceId === story.project.studioVoices[speaker]?.id) await library.archive(take.audio, { name: `${speaker}: ${text}`.slice(0, 60), kind: 'voice', mood, tags: [speaker, 'ElevenLabs'] })
-    if (takes.length) await story.dropTakes(id, takes.map(({ seed }) => seed))
+  async function retire({ id, speaker, text, mood }: Segment, takes: readonly Take[], made: Project) {
+    for (const take of takes) if (take.by || take.voiceId === story.owner(made).studioVoices[speaker]?.id) await library.archive(take.audio, { name: `${speaker}: ${text}`.slice(0, 60), kind: 'voice', mood, tags: [speaker, 'ElevenLabs'] })
+    if (takes.length) await story.dropTakes(id, takes.map(({ seed }) => seed), made)
   }
   async function remake(asked: readonly Segment[]) {
     // As they are now: a pronunciation that was saved a moment ago is not in what the page showed before.
     const segments = story.segments.filter(({ id }) => asked.some((segment) => segment.id === id))
-    if (!(await agreed(segments))) return
+    const { project } = story
+    if (!(await agreed(segments)) || story.project.id !== project.id) return
     const before = new Map(segments.map((segment) => [segment.id, { takes: validTakes(story.project, segment), used: story.chosen.get(segment.id) }]))
     // A run can go on with the rest of the story for long: the new takes are used as soon as they are there.
     const all = Promise.all(segments.map(({ id }) => new Promise<void>((resolve) => arrived.set(id, resolve))))
@@ -171,13 +178,21 @@ export const useProduction = defineStore('production', () => {
     // The old takes go only when there is a new one: a failure must not leave the line without a sound.
     for (const segment of segments) {
       const { takes, used } = before.get(segment.id)!
-      await retire(segment, outdatedTakes(story.project, segment, takes, used))
+      await retire(segment, outdatedTakes(story.owner(project), segment, takes, used), project)
     }
   }
   const again = (segment: Segment) => remake([segment])
+  function stop() {
+    stops++
+    stopper?.abort()
+  }
+  // Nobody will hear a story that is deleted.
+  story.$onAction(({ name, args, after }) => {
+    if (name === 'remove') after(() => void (args[0] === runsFor.value.id && stopper?.abort()))
+  })
 
   return {
-    loading, working, waiting, error, done, total, running, remaining, share, minutesLeft, paid, missing,
+    loading, working, waiting, error, done, total, running, elsewhere, remaining, share, minutesLeft, paid, missing,
     makeStory, makeSome, finishAlone,
     /** New takes beside those that are there. */
     more: (segment: Segment) => makeSome(() => [segment]),
@@ -187,19 +202,20 @@ export const useProduction = defineStore('production', () => {
     again,
     /** The user says what is wrong: another take without that fault is used, and if there is none, new ones are made. */
     async complain(segment: Segment, complaint: Complaint) {
+      const { project } = story
       const refused = story.chosen.get(segment.id)
       if (!refused) return
-      const better = () => remedy(complaint, refused, validTakes(story.project, segment))
+      const better = () => remedy(complaint, refused, validTakes(story.owner(project), segment))
       let found = better()
-      if (found) await retire(segment, [refused])
+      if (found) await retire(segment, [refused], project)
       else {
         await again(segment)
         found = better()
       }
-      if (found && story.segments.some(({ id }) => id === segment.id)) await story.pin(segment.id, found.seed)
+      if (found && segmentsOf(story.owner(project).entries).some(({ id }) => id === segment.id)) await story.pin(segment.id, found.seed, project)
     },
     /** Makes the finished lines again, for example after a word in them got another pronunciation. */
     remake,
-    stop: () => stopper?.abort(),
+    stop,
   }
 })

@@ -199,7 +199,8 @@ export const useLibrary = defineStore('library', () => {
     const gone = assets.value.filter(({ id, origin }) => origin && !there.has(id)).map(({ id }) => id)
     if (gone.length) await drop(gone)
   }
-  const refreshFolder = () => attempt('خواندن پوشهٔ صداها', readFolder, true)
+  let reading: Promise<void> | undefined
+  const refreshFolder = () => (reading ??= attempt('خواندن پوشهٔ صداها', readFolder, true).finally(() => (reading = undefined)))
 
   /** A sound of the internet comes into the library with the name of its maker. The same one comes only once. */
   async function fetchFound(found: FoundSound, kind?: Kind): Promise<Asset | undefined> {

@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -80,3 +82,20 @@ def test_a_file_that_cannot_be_read_hides_no_other(client, folder, monkeypatch):
     monkeypatch.setattr(voices.Path, "open", held)
     listed = client.get("/api/voices").json()
     assert ([file["path"] for file in listed["files"]], listed["complete"]) == (["a.mp3"], False)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows has junctions")
+def test_does_not_list_what_a_junction_leads_to(client, folder, tmp_path):
+    import _winapi
+
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere" / "s.mp3").write_bytes(b"secret")
+    folder.mkdir(parents=True)
+    _winapi.CreateJunction(str(tmp_path / "elsewhere"), str(folder / "link"))
+    assert client.get("/api/voices").json()["files"] == []
+
+
+def test_knows_a_card_that_an_arabic_keyboard_named(client, folder):
+    folder.mkdir(parents=True)
+    (folder / "كارت.txt").write_text("سن: پیر", "utf-8")
+    assert [card["text"] for card in client.get("/api/voices").json()["cards"]] == ["سن: پیر"]

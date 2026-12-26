@@ -244,7 +244,7 @@ export const storyTools = {
     if (!source?.trim()) throw new Refusal('Give "script" or "backup_path".')
     const { entries, problems } = review(source, 'pokka')
     if (!entries.some(isSpeech)) throw new Refusal(problems[0]!)
-    await story.begin(source)
+    if (!(await story.begin(source))) throw new Refusal(story.problem || 'The user opened another story meanwhile. Try again.')
     if (ready_voices !== false) await useTroupe().castReady()
     if (title) await story.change({ title })
     look()

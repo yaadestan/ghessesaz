@@ -14,6 +14,11 @@ installer does not carry them: the program downloads them from their authors. Th
 | `tinyasr/silero_vad.onnx.gz` | Silero VAD, https://github.com/snakers4/silero-vad | MIT (`silero-vad-MIT.txt`) |
 | `wespeaker/voice.onnx` | ResNet34-LM of WeSpeaker (Wang et al., ICASSP 2023), https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM, trained on VoxCeleb | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ |
 
+The ready voices of the page are synthetic: Pokka spoke Persian with its own voices, and the sound was cleaned. Three of
+them come from voices under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): `woman` from `it` and `wolf` from
+`pl` (FLEURS-R by Google), and `grandmother` from `hi` (SYSPIN by IISc). The others come from CC0 voices. The table in
+`pokka-voices.md` names every source.
+
 ## Source code of the GPL parts
 
 - `tinyasr.wasm`: the file `tinyasr-source.tar.gz` of the same release as the installer, or

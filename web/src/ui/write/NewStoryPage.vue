@@ -54,7 +54,8 @@ async function go(to: number) {
 
 /** The script becomes a story; it is made here, or opened in the studio. */
 async function finish(source: string, byAssistant: boolean, makeHere = false) {
-  await story.begin(source)
+  // What was written stays here when the story on the desk could not be saved.
+  if (!(await story.begin(source))) return
   if (byAssistant) await story.performBy(wishes.value.performer)
   draft.value = { idea: '', text: '', answer: '' }
   if (makeHere) return go(MAKING)

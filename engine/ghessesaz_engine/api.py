@@ -22,8 +22,9 @@ from .voices import voices_router
 
 RATE = 24_000
 # Raised when the page needs something new of the engine; 2: phoneme tokens in Persian text, 3: sounds and music,
-# 4: copies of stories and the library on disk, 5: whose voice a sound is.
-API = 5
+# 4: copies of stories and the library on disk, 5: whose voice a sound is,
+# 6: the folder of voices.
+API = 6
 MAX_CLIP = 30 * RATE
 MAX_RAW = 20_000_000  # bytes; more than three minutes of sound
 

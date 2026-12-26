@@ -37,8 +37,7 @@ const menu = (event: Event, item: ProjectSummary) => openMenu(event, item.title 
 
 /** A sample opens as a story of its own, with voices, so that nothing the user wrote is lost. */
 async function openSample(sample: SampleStory) {
-  await story.begin(sample.source, true)
-  emit('desk')
+  if (await story.begin(sample.source, true)) emit('desk')
 }
 async function openBackup(event: Event) {
   const input = event.target as HTMLInputElement

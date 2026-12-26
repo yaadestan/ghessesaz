@@ -3,8 +3,8 @@ import { attribute, sameCharacter, saysSomething, subjectOf } from './attributio
 import { plainText } from './delivery'
 import { moodFromDirection, moodFromSpeech, type Mood } from './mood'
 import { isNote } from './notes'
-import { bareLine, SPOKEN } from './scriptForm'
-import { stageDirection } from './stageDirection'
+import { bareLine, hasBullet, SPOKEN } from './scriptForm'
+import { isForActors, stageDirection } from './stageDirection'
 import { NARRATOR, type Entry } from './story'
 
 const TAG = /\[([^\]]*)\]/gu
@@ -27,13 +27,15 @@ const moodOfTags = (text: string): Mood | undefined => [...text.matchAll(TAG)].m
 /** Prose is understood from its sentences, where tags would be in the way; only `[pause:x]` stays, for the splitter. */
 const withoutTags = (text: string) => text.replace(TAG, (tag: string, inside: string) => (inside.startsWith('pause:') ? tag : ' ')).replace(/\s+/gu, ' ').trim()
 
-const linesOf = (source: string) => normalizeCharacters(source).split('\n').map(bareLine)
+const linesOf = (source: string) => normalizeCharacters(source).split('\n')
 
+/** Not inside «۱٫۵» and «۱۰:۳۰». */
+const SENTENCE_END = /(?<=[!?؟])\s|[…؛\n]|[.:](?!(?<=\p{Nd}.)\p{Nd})/u
 /** A name for the story: its title, or the beginning of its first sentence. */
 export function titleOf(source: string): string | undefined {
-  const first = linesOf(source).map((line) => line.replace(/^[#\s`]+/u, '')).find((line) => line && !isNote(line) && !/^[~*&]/u.test(line) && !stageDirection(line))
+  const first = linesOf(source).map((line) => bareLine(line).replace(/^[#\s`]+/u, '')).find((line) => line && !isNote(line) && !/^[~*&]/u.test(line) && !stageDirection(line) && !isForActors(line))
   if (!first) return undefined
-  const sentence = (SPOKEN.exec(first)?.[3] ?? first).replace(TAG, ' ').replace(/[«»“”"]/gu, '').trim().split(/(?<=[!?؟])\s|[.…؛:\n]/u)[0]!.trim()
+  const sentence = (SPOKEN.exec(first)?.[3] ?? first).replace(TAG, ' ').replace(/[«»“”"]/gu, '').trim().split(SENTENCE_END)[0]!.trim()
   if (sentence.length <= LONGEST_TITLE) return sentence || undefined
   return sentence.slice(0, LONGEST_TITLE + 1).replace(/[،\s]+\S*$/u, '')
 }
@@ -58,15 +60,17 @@ export function parseScript(source: string, newId: () => string): Entry[] {
     })
   }
 
-  const all = linesOf(source)
+  const written = linesOf(source)
+  const all = written.map(bareLine)
   const lines = all.filter(Boolean)
-  if (lines.length > 1 && isTitle(lines[0]!, all[all.indexOf(lines[0]!) + 1]!)) lines.shift()
+  const first = all.findIndex(Boolean)
+  if (lines.length > 1 && !hasBullet(written[first]!) && isTitle(lines[0]!, all[first + 1]!)) lines.shift()
   const before = Map.groupBy(lines, (line) => SPOKEN.exec(line)?.[1]!.trim())
   /** Words in quotation marks after a colon are of a script when a name stands before it, and not «پیرزن با خودش فکر کرد: «…»». */
   const isName = (name: string, direction?: string) => !saysSomething(name) && (direction !== undefined || !name.includes(' ') || known.includes(name) || before.get(name)!.length > 1)
 
   for (const line of lines) {
-    if (/^(?:#|```)/u.test(line) || isNote(line)) continue
+    if (/^(?:#|```)/u.test(line) || isNote(line) || isForActors(line)) continue
     const pause = PAUSE.exec(line)
     if (pause) {
       entries.push({ kind: 'pause', id: newId(), seconds: Number(pause[1] ?? DEFAULT_SECONDS.pause) })

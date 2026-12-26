@@ -40,7 +40,11 @@ export const useRecorder = defineStore('recorder', () => {
     if (!recorded || !said) return
     const sound = trim(recorded)
     if (sound.length < SHORTEST) return void (error.value = 'صدایی نشنیدم. میکروفون را نگاه کن و دوباره بگو.')
-    await story.addOwnTake(said.segment, sound, said.made)
+    try {
+      await story.addOwnTake(said.segment, sound, said.made)
+    } catch (problem) {
+      error.value = `صدایت به قصه اضافه نشد. ${problem instanceof Error ? problem.message : String(problem)}`
+    }
   }
   /** Starts, and ends what was started. */
   const toggle = (segment: Segment) => (waiting ? undefined : recording.value ? finish() : start(segment))

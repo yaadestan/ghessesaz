@@ -3,10 +3,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RATE } from '@/domain/audio/signal'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
+import type { Project } from '@/application/project'
+import type { Segment } from '@/domain/production/segment'
 import type { Take } from '@/domain/production/take'
 import type { Asset } from '@/domain/library/asset'
 import { useCasting } from '@/ui/stores/casting'
 import { useLibrary } from '@/ui/stores/library'
+import { useProduction } from '@/ui/stores/production'
 import { useStory } from '@/ui/stores/story'
 import { useTroupe } from '@/ui/stores/troupe'
 import { assetStore, repository, voiceFolder } from '@/ui/services'
@@ -14,7 +17,7 @@ import { assetStore, repository, voiceFolder } from '@/ui/services'
 /** The stores as the page uses them, with a browser database in memory; only what makes sounds is played. */
 const hooks = vi.hoisted(() => {
   vi.stubGlobal('Audio', class { addEventListener() {} pause() {} })
-  return { gate: undefined as Promise<void> | undefined, kept: new Map<string, string>() }
+  return { gate: undefined as Promise<void> | undefined, kept: new Map<string, string>(), run: async (..._: [Project, readonly Segment[], { onTakes(segment: Segment, takes: Take[]): unknown }, AbortSignal]) => {} }
 })
 vi.mock('@/ui/services', async (original) => ({
   ...(await original<object>()),
@@ -23,6 +26,8 @@ vi.mock('@/ui/services', async (original) => ({
   voiceEar: async () => undefined,
   studioCasting: () => ({ record: async (character: string, mood: string) => (await hooks.gate, { sample: clip(`paid-${mood}`, character, 'elevenlabs'), spares: [] }) }),
   voiceStudio: () => ({ usage: async () => ({ used: 0, limit: 1000 }) }),
+  clipPerformer: () => ({ prepare: async () => {} }),
+  productionWith: () => ({ run: (project: Project, segments: readonly Segment[], _: unknown, on: { onTakes(segment: Segment, takes: Take[]): unknown }, signal: AbortSignal) => hooks.run(project, segments, on, signal) }),
   recognizer: () => ({ prepare: async () => {}, transcribe: async () => '', words: async () => [] }),
 }))
 vi.mock('@/ui/ask', () => ({ confirmed: async () => true }))
@@ -44,6 +49,7 @@ const write = async (text: string) => {
 beforeEach(() => {
   hooks.kept.clear()
   hooks.gate = undefined
+  hooks.run = async () => {}
   vi.stubGlobal('localStorage', { getItem: (key: string) => hooks.kept.get(key) ?? null, setItem: (key: string, value: string) => hooks.kept.set(key, value), removeItem: (key: string) => hooks.kept.delete(key) })
   vi.stubGlobal('location', { hash: '' })
   vi.stubGlobal('document', { baseURI: 'http://x/' })
@@ -209,6 +215,89 @@ describe('changing the script', () => {
     await story.retitle('قصهٔ من')
     await story.analyse('شنل آبی\n\nگرگ: سلام.')
     expect(story.project.title).toBe('قصهٔ من')
+  })
+
+  it('a title that an earlier version made is not one of the user', async () => {
+    const story = useStory()
+    const source = 'راوی: یکی بود، یکی نبود. گرگی بود.'
+    await write(source)
+    await story.retitle(source.slice(6, 56))
+    await story.analyse('شنل آبی\n\nگرگ: سلام.')
+    expect(story.project.title).toBe('شنل آبی')
+  })
+})
+
+describe('making', () => {
+  const line = { seed: 1, voiceId: 'x', audio: tone(150), heard: '' } as unknown as Take
+  /** Every run waits until the returned function is called, and the stories that were made are written into `made`. */
+  function runs() {
+    const made: string[] = []
+    hooks.run = async (project, segments, { onTakes }, signal) => {
+      made.push(project.id)
+      await hooks.gate
+      for (const segment of segments) if (!signal.aborted) await onTakes(segment, [line])
+    }
+    return { made, go: hold() }
+  }
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+  it('takes that could not be written down are written with the next change', async () => {
+    const story = useStory()
+    const a = await write('راوی: الف است.')
+    const { id } = story.segments[0]!
+    const full = vi.spyOn(repository, 'saveTakes').mockRejectedValue(new DOMException('full', 'QuotaExceededError'))
+    await story.setTakes(id, [line])
+    expect(story.problem).toContain('جای مرورگر')
+    expect(await story.begin('راوی: ب است.')).toBe(false)
+    full.mockRestore()
+    await story.save()
+    expect(story.problem).toBe('')
+    expect((await repository.load(a))!.takes[id]).toHaveLength(1)
+  })
+
+  it('a take that is refused goes from its own story, also when another one is open', async () => {
+    const story = useStory()
+    await write('راوی: الف است.')
+    const { project } = story
+    const { id } = story.segments[0]!
+    await story.setTakes(id, [line, { ...line, seed: 2 }])
+    await story.pin(id, 1)
+    await write('راوی: ب است.')
+    await story.dropTakes(id, [1], project)
+    expect(story.project.takes).toEqual({})
+    await story.open(project.id)
+    expect([story.project.takes[id]!.map(({ seed }) => seed), story.project.pins]).toEqual([[2], {}])
+  })
+
+  it('stopping also stops what waits for its turn', async () => {
+    const story = useStory()
+    const production = useProduction()
+    const { made, go } = runs()
+    const a = await write('راوی: الف است.')
+    const first = production.makeSome(() => story.segments)
+    await settled()
+    await write('راوی: ب است.')
+    const second = production.makeSome(() => story.segments)
+    await settled()
+    production.stop()
+    go()
+    await Promise.all([first, second])
+    expect(made).toEqual([a])
+  })
+
+  it('a story that is deleted is not made any further', async () => {
+    const story = useStory()
+    const production = useProduction()
+    const { go } = runs()
+    const a = await write('راوی: الف است.')
+    const making = production.makeSome(() => story.segments)
+    await settled()
+    await write('راوی: ب است.')
+    expect(production.elsewhere).toBe('الف است')
+    await story.remove(a)
+    go()
+    await making
+    expect([production.done, await repository.load(a)]).toEqual([0, undefined])
   })
 })
 

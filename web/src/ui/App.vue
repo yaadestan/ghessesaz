@@ -17,6 +17,7 @@ import { usePlayer } from './player'
 import PronunciationPage from './pronunciation/PronunciationPage.vue'
 import PumpkinMark from './scene/PumpkinMark.vue'
 import { useKeep } from './stores/keep'
+import { useLibrary } from './stores/library'
 import { useSettings } from './stores/settings'
 import { useStory } from './stores/story'
 import NewStoryPage from './write/NewStoryPage.vue'
@@ -31,6 +32,7 @@ type Page = (typeof PAGES)[number]
 const story = useStory()
 const settings = useSettings()
 const keep = useKeep()
+const library = useLibrary()
 const agent = useAgent()
 const { playing, stop } = usePlayer()
 const page = ref<Page>('home')
@@ -60,8 +62,10 @@ onMounted(async () => {
   await Promise.all([story.openLatest(), settings.findEngine()])
   follow()
   arrived.value = true
-  if (settings.engineFound) void keep.start()
-  if (settings.engineFound) agent.connect()
+  if (!settings.engineFound) return
+  void keep.start()
+  void library.refreshFolder()
+  agent.connect()
 })
 </script>
 

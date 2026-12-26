@@ -30,6 +30,9 @@ describe('ways to write a script', () => {
     expect(read('یکی بود یکی نبود\n\nگرگ: سلام')).toHaveLength(1)
     expect(read('شنل قرمزی\nگرگ: سلام')).toHaveLength(1)
   })
+  it('does not take the first words of a dialogue with dashes for a title', () => expect(read('- سلام\n- علیک سلام')).toHaveLength(2))
+  it.each(['(صدای آرام)', '[صدای خیلی بلند و لرزان]', '(با خنده)', '(با صدای لرزان)'])('%s is how somebody speaks, and no sound', (text) => expect(read(`${text}\nگرگ: سلام`)).toEqual(['گرگ(neutral): سلام']))
+  it('still hears soft rain', () => expect(read('(صدای آرام باران)')).toEqual(['*صدای آرام باران']))
   it.each([
     ['[سکوت ۱ ثانیه]', '~1'], ['(مکث)', '~1'], ['(مکث کوتاه)', '~0.5'], ['[pause: 1.5s]', '~1.5'], ['~ ۱٫۵', '~1.5'],
     ['[صدا: رعد و برق]', '*رعد و برق'], ['(صدای در)', '*صدای در'], ['[SFX: door creaks]', '*door creaks'],
@@ -42,6 +45,8 @@ it('names a story by its title or its first sentence', () => {
   expect(titleOf('راوی: یکی بود، یکی نبود. زیر گنبد کبود.')).toBe('یکی بود، یکی نبود')
   expect(titleOf('در روزگاری خیلی خیلی دور در یک جنگل بزرگ گرگی زندگی می‌کرد که')!.length).toBeLessThanOrEqual(40)
   expect(titleOf('\n')).toBeUndefined()
+  expect(titleOf('قد او ۱٫۵ متر بود. رفت.')).toBe('قد او 1.5 متر بود')
+  expect(titleOf('ساعت ۱۰:۳۰ بود.')).toBe('ساعت 10:30 بود')
 })
 
 it.each([['3.5 متر', 'سه و نیم متر'], ['0.5', 'نیم'], ['2٫25', 'دو ممیز بیست و پنج'], ['1.05', 'یک ممیز صفر پنج'], ['سال 1400. بعد', 'سال هزار و چهارصد. بعد'], ['1,250', 'هزار و دویست و پنجاه']])('says %s', (text, said) => expect(spokenNumbers(text)).toBe(said))

@@ -8,6 +8,7 @@ import type { Asset } from '@/domain/library/asset'
 import { MOODS } from '@/domain/story/mood'
 import { fa } from '../digits'
 import { useLibrary } from './library'
+import { useSettings } from './settings'
 import { useStory } from './story'
 
 /** Characters with all their clips, for the next stories. They live in the library as voices that belong together. */
@@ -84,19 +85,21 @@ export const useTroupe = defineStore('troupe', () => {
   const suitableFor = (character: string) => suitable(actors.value, character, story.genderOf(character))
 
   /** Whoever has no voice gets a kept character that suits it and that nobody else has yet, and else a ready voice of the program. */
-  const castReady = () =>
-    attempt(async () => {
-      const { project } = story
+  async function castReady() {
+    const { project } = story
+    await attempt(async () => {
+      // Whoever put voices into the folder a moment ago wants them here.
+      if (useSettings().engineFound) await library.refreshFolder()
       for (const character of [...story.silentCharacters]) {
         if (story.project.id !== project.id) return
         const taken = new Set(story.project.samples.map(({ id }) => id))
         const actor = suitableFor(character).find(({ name, clips }) => name === character || !clips.some(({ id }) => taken.has(id)))
         if (actor) await give(character, actor, project)
       }
-    }).then(async () => {
-      // A problem with the library must not leave the story without voices.
-      if (story.silentCharacters.length) await story.castWithStockVoices()
     })
+    // A problem with the library must not leave the story without voices.
+    if (story.project.id === project.id && story.silentCharacters.length) await story.castWithStockVoices()
+  }
 
   return { actors, suitableFor, error, worth, archive, archivePreviews, keep, cast, castReady, secure }
 })
