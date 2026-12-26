@@ -2,7 +2,7 @@ import { median, RATE, type Samples } from '@/domain/audio/signal'
 import { creditLine, type Credit } from '@/domain/library/asset'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
 import { combined } from '@/domain/production/effects'
-import { polished } from '@/domain/production/polish'
+import { commonPitch, polished } from '@/domain/production/polish'
 import { chooseTakes } from '@/domain/production/selection'
 import { BACKGROUND, bedsOf, isHeard, mix, restsOf, SCORE, SCORES, timeline, type Backing, type Clip, type Edit, type Music, type Score, type Track } from '@/domain/production/timeline'
 import { beatsOf, isSegment, segmentsOf, type Beat, type Segment } from '@/domain/production/segment'
@@ -175,7 +175,9 @@ function studioSound({ samples, settled, finish }: Project, { audio, voiceId, by
   const calms = samples.filter(({ mood }) => mood === 'neutral')
   const calm = clip && calms.find(({ character }) => character === clip.character)
   // A paid take was not made from the clip: it is brought straight to the colour of the calm voice.
-  return polished(audio, calm && { clip: by ? calm.audio : spokenFrom({ settled }, clip), calm: calm.audio, cast: calms.map((one) => one.audio) })
+  // What was acted keeps its pitch.
+  const pitch = calm && !by ? commonPitch(spokenFrom({ settled }, clip), spokenFrom({ settled }, calm)) : undefined
+  return polished(audio, calm && { clip: by ? calm.audio : spokenFrom({ settled }, clip), calm: calm.audio, cast: calms.map((one) => one.audio), pitch })
 }
 const isScore = (id: string): id is Score => (SCORES as readonly string[]).includes(id)
 /** A sound of the story as it was made: the chosen take, a sound of the scene, a background, or a piece of music by its place. */

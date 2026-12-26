@@ -1,10 +1,16 @@
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { guessSounds, PHONEMES, pokkaText, readIpa } from '@/domain/text/phonemes'
+import { phonemeSound } from '@/ui/pronunciation/phonemeSound'
 
 describe('the sounds of Persian', () => {
   it('has the 6 vowels and 23 consonants, each in a word that really has it', () => {
     expect(new Set(PHONEMES.map(({ ipa }) => ipa)).size).toBe(29)
     for (const { ipa, sound } of PHONEMES) expect(readIpa(sound)).toContain(ipa)
+  })
+  it('can be heard, every one of them', () => {
+    for (const phoneme of PHONEMES) expect(existsSync(`public/${phonemeSound(phoneme)}`) && statSync(`public/${phonemeSound(phoneme)}`).size, phoneme.word).toBeGreaterThan(2000)
+    expect(readdirSync('public/phonemes')).toHaveLength(PHONEMES.length)
   })
   it('reads the ways people write IPA', () => {
     expect(readIpa('kæduːje')).toEqual(['k', 'æ', 'd', 'u', 'j', 'e'])

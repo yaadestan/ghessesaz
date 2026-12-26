@@ -15,9 +15,9 @@ export const COMPLAINTS = {
 
 export type Complaint = keyof typeof COMPLAINTS
 
-/** Smallest differences that a listener notices: a tenth of the length, one semitone. */
+/** Smallest differences that a listener notices: a tenth of the length, and a semitone after the takes have come nearer to each other (`approach`). */
 const PACE = 0.1
-const PITCH = 1
+const PITCH = 2.5
 
 const pitchAbove = (take: Take, other: Take) => (take.traits.pitch ?? 0) - (other.traits.pitch ?? 0)
 

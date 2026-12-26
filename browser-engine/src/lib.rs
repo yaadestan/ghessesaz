@@ -7,6 +7,9 @@ use pokka_core::{
 use wasm_bindgen::prelude::*;
 
 const LANGUAGE: &str = "fa";
+/// A mark that is always a token of its own. Behind it, the space at the start of a text is kept.
+const MARK: &str = "،";
+const SPACE: &str = "Ġ";
 const RATE: usize = 24_000;
 const EDGE_FADE: usize = 120;
 const LATENT_SIZE: usize = 32;
@@ -90,11 +93,26 @@ impl Speaker {
     /// Pokka reads phoneme tokens (`<en:k>`, `<fr:e>`) in English and French texts only. Here they may stand between Persian words.
     fn tokens(&self, text: &str) -> Vec<u32> {
         let mut tokens = Vec::new();
-        let add_words = |tokens: &mut Vec<u32>, words: &str| {
-            let encoded = self.frontend.encode(LANGUAGE, words, None);
-            // Every call starts with the token of the language, which belongs only at the beginning.
-            tokens.extend_from_slice(&encoded[usize::from(!tokens.is_empty())..]);
+        // The frontend drops the spaces at both ends of a text. They tell where a word begins: without them a word in phonemes
+        // sticks to the one before it, and the one after it falls apart into letters. The same as in engine/ghessesaz_engine/speech.py.
+        let add_words = |tokens: &mut Vec<u32>, part: &str| {
+            let words = part.trim();
+            let spaced = part.starts_with(char::is_whitespace) && !tokens.is_empty();
+            if !words.is_empty() || tokens.is_empty() {
+                // Every call starts with the token of the language, which belongs only at the beginning.
+                if spaced {
+                    tokens.extend_from_slice(&self.frontend.encode(LANGUAGE, &format!("{MARK} {words}"), None)[2..]);
+                } else {
+                    tokens.extend_from_slice(&self.frontend.encode(LANGUAGE, words, None)[usize::from(!tokens.is_empty())..]);
+                }
+            }
+            if part.ends_with(char::is_whitespace) {
+                tokens.extend(self.frontend.tokenizer.token_to_id(SPACE));
+            }
         };
+        if self.first_phoneme(text).is_none() {
+            return self.frontend.encode(LANGUAGE, text, None);
+        }
         let mut rest = text;
         while let Some((start, end, id)) = self.first_phoneme(rest) {
             if start > 0 || tokens.is_empty() {

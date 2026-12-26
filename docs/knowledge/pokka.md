@@ -15,6 +15,22 @@ Model 1.0, q8 weights, 24 kHz. Findings come from listening tests of one play wi
 - So make several takes, prefer little drift within a take, and choose takes of a character with a common pitch.
 - Room and tone jump where two generations meet. Generate consecutive lines of a character in one piece.
 
+- What works is to correct the finished line (`intonation.ts`, used by `polish.ts`): every line comes 75 % of the way to the pitch of its clip, by 3.5 semitones at most. The swings of the vocal cords are moved and keep their form (PSOLA), so the voice stays who it is: 0.88 to 0.94 like itself in speaker prints, against 0.45 to 0.70 when the line is simply played faster or slower. Measured on 103 lines of one play, the mean leap from line to line went from 3.1 to 1.6 semitones (narrator), 2.4 to 1.2 and 2.5 to 1.6. Of the 12 lines that changed most, a recogniser read 11 letter for letter as before and one with a single letter less. Not yet judged by a listener.
+
+## What can be controlled
+
+| Wanted | In the model | What the program does |
+| --- | --- | --- |
+| Voice, room, tone | the first 5 s of the clip | settles every clip once (`settleVoices.ts`) |
+| Mood | only through the clip; no tags | a clip for each mood |
+| Pitch | nothing | `intonation.ts` afterwards |
+| Pace, drawn-out vowels | nothing | `tempo.ts` afterwards |
+| Rests | only between sentences it says one by one | `breaths`, splices |
+| Pronunciation | the spelling, or phoneme tokens | the dictionary, IPA between slashes |
+| Another reading | `seed`; `temp` hardly matters | several takes, the best is chosen |
+
+The runtime also takes `eos_threshold`, `steps_after_eos` and `min_steps_before_eos`: they say when it stops, not how it speaks. Its guidance is fixed at 1. A script of the authors, `optimize_voice.py`, makes one voice from several clips by training on a GPU; not tried.
+
 ## One person
 
 Measured with speaker prints (WeSpeaker ResNet34; 1 is the same sound, two characters are 0 to 0.3). A listener who heard "another person" and the numbers agreed: takes of 0.42 to 0.51 to their clip passed, those of 0.13 to 0.32 did not.
@@ -32,7 +48,6 @@ Measured with speaker prints (WeSpeaker ResNet34; 1 is the same sound, two chara
 - What helps: finished lines are slowed down to 115 words a minute for the narrator and 135 for the others (`easySpeed`), sentences that Pokka said one by one rest 0.45 or 0.35 s (`breaths`; rare, 2 of 103 lines, because short sentences are said in one go), and among the takes the calmer one is preferred.
 - The temperature (0.05 to 0.4) changed neither the pace nor how far the pitch wanders from seed to seed (about 1.8 semitones).
 - It often starts in the middle of the first letter, without any silence before it: 38 of 135 lines. A silence after the clip or more steps at the end changed nothing. Takes that begin cleanly are preferred (`abruptness`).
-- Bringing every line to one pitch afterwards by resampling made the lines less like the speaker (0.70 to 0.59 with one semitone at most), so it is not done.
 
 ## Questions
 
@@ -47,7 +62,7 @@ Measured with speaker prints (WeSpeaker ResNet34; 1 is the same sound, two chara
 - It cannot say «شکمو» (use «پرخور») or «آهای» (use «آی»). New finds go into `domain/text/lexicon.ts`, after a listener approved the replacement.
 - Automatic vowel marks made it worse. Mark a word only when it is truly ambiguous.
 - A word alone often goes on babbling. Try a pronunciation inside its sentence, then cut the word out at the quietest points.
-- Of the vowel marks only «َ» is read as such; «ِ» comes out long as «ای» and «ُ» as «او». IPA between slashes works for a whole word.
+- Of the vowel marks only «َ» is read as such; «ِ» comes out long as «ای» and «ُ» as «او». IPA between slashes works for a whole word. The spaces around it must reach the model as tokens of their own: without them it stuck to the word before («گفت هوا» became «گفتن هوا») and the word after it fell apart into letters.
 - Stretched letters («ترسوندییی») sound coy.
 - «!» makes a frightened line sound angry. Use «…» (`spokenText` does it).
 

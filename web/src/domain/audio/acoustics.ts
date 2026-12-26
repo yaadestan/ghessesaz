@@ -20,13 +20,17 @@ const WINDOW = 2048
 export const semitones = (hertz: number) => 12 * Math.log2(hertz)
 export const hertz = (tone: number) => 2 ** (tone / 12)
 
-/** Pitch of each voiced frame in Hz, by normalised autocorrelation. */
-export function pitchTrack(sound: Samples): number[] {
+/** Samples from one reading of the pitch to the next, and from the start of the sound to the middle of the first. */
+export const PITCH_HOP = HOP
+export const PITCH_REACH = FRAME
+
+/** Pitch in Hz every 20 ms, by normalised autocorrelation; nothing where there is no voice. */
+export function pitchFrames(sound: Samples): (number | undefined)[] {
   const size = 4 * FRAME > 2048 ? 4096 : 2048
   const longest = Math.floor(RATE / LOWEST)
   const shortest = Math.floor(RATE / HIGHEST)
   const loud = percentile(levels(sound, HOP), 0.95) - 14
-  const track: number[] = []
+  const track: (number | undefined)[] = []
   for (let at = 0; at + 2 * FRAME <= sound.length; at += HOP) {
     const re = new Float64Array(size)
     const im = new Float64Array(size)
@@ -37,7 +41,10 @@ export function pitchTrack(sound: Samples): number[] {
       re[i] = sound[at + i]! - mean
       energy += re[i]! ** 2
     }
-    if (decibels(energy / (2 * FRAME)) < loud) continue
+    if (decibels(energy / (2 * FRAME)) < loud) {
+      track.push(undefined)
+      continue
+    }
     const squares = Float64Array.from({ length: longest + 1 }, (_, i) => re[2 * FRAME - 1 - i]! ** 2)
     fft(re, im)
     for (let i = 0; i < size; i++) {
@@ -53,7 +60,10 @@ export function pitchTrack(sound: Samples): number[] {
     }
     let best = shortest
     for (let lag = shortest; lag <= longest; lag++) if (correlation[lag]! > correlation[best]!) best = lag
-    if (correlation[best]! < 0.6) continue
+    if (correlation[best]! < 0.6) {
+      track.push(undefined)
+      continue
+    }
     // The first peak that is nearly as high: a later one is an octave too low.
     for (let lag = shortest + 1; lag < best; lag++) {
       const here = correlation[lag]!
@@ -63,6 +73,8 @@ export function pitchTrack(sound: Samples): number[] {
   }
   return track
 }
+/** Pitch of each voiced frame in Hz. */
+export const pitchTrack = (sound: Samples): number[] => pitchFrames(sound).filter((hertz) => hertz !== undefined)
 
 /** Average spectrum of the speech in dB at some frequencies, without its loudness. */
 export function toneColour(sound: Samples, bands = BANDS): number[] {

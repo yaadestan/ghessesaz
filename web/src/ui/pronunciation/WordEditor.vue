@@ -25,8 +25,8 @@ watch(() => [props.word, props.performer, props.nth] as const, ([word, performer
 const usable = computed(() => (isIpa(use.value) || use.value.startsWith('/') ? Boolean(readIpa(use.value.slice(1, -1))) : Boolean(use.value)))
 const known = computed(() => own.value || pronunciation.own[props.performer].some(({ word }) => word === props.word))
 
-/** The word where it stands in the sentence; without one, in a short phrase, because alone Pokka often goes on babbling after it. */
-const inSentence = (): Passage => passageAt(props.sentence ?? '', props.word, props.nth) ?? { before: 'این کلمه رو می‌گیم', words: props.word, after: '' }
+/** The word where it stands in the sentence; without one, between two rests, because alone Pokka often goes on babbling after it. */
+const inSentence = (): Passage => passageAt(props.sentence ?? '', props.word, props.nth) ?? { before: 'مریم گفت:', words: props.word, after: '. بعد مریم خندید.' }
 function hear(passage: Hearing) {
   const here = scope.value === 'here'
   return pronunciation.hear({ ...passage, said: here ? [...others.value, { word: props.word, nth: props.nth!, use: use.value }] : others.value }, { tried: here ? [] : [{ word: props.word, use: use.value }], sample: props.sample })

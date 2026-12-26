@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { CONSONANTS, VOWELS, type Phoneme } from '@/domain/text/phonemes'
 import PlayButton from '../components/PlayButton.vue'
+import { phonemeSound } from './phonemeSound'
 
 const GROUPS: Record<string, readonly Phoneme[]> = { 'شش مصوت': VOWELS, 'بیست‌وسه صامت': CONSONANTS }
-/** public/phonemes/<Latin letters of the sound>.mp3 */
-const fileOf = ({ ipa }: Phoneme) => `phonemes/${[...ipa].map((c) => c.codePointAt(0)!.toString(16)).join('-')}.mp3`
 </script>
 
 <template>
@@ -15,7 +14,7 @@ const fileOf = ({ ipa }: Phoneme) => `phonemes/${[...ipa].map((c) => c.codePoint
       <h3>{{ name }}</h3>
       <ul>
         <li v-for="phoneme in group" :key="phoneme.ipa">
-          <PlayButton :id="`phoneme-${phoneme.ipa}`" :sound="fileOf(phoneme)" twice :label="`شنیدن ${phoneme.ipa} در «${phoneme.word}»`" />
+          <PlayButton :id="`phoneme-${phoneme.ipa}`" :sound="phonemeSound(phoneme)" twice :label="`شنیدن ${phoneme.ipa} در «${phoneme.word}»`" />
           <b class="ipa">{{ phoneme.ipa }}</b>
           <span class="letters">{{ phoneme.letters }}</span>
           <span>{{ phoneme.word }} <span class="ipa quiet">/{{ phoneme.sound }}/</span></span>

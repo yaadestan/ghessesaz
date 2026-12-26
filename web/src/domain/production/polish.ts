@@ -1,12 +1,16 @@
 import { toneColour } from '../audio/acoustics'
 import { equalised, highPassed } from '../audio/filters'
+import { intoned } from '../audio/intonation'
 import { decibels, levels, percentile, RATE, seconds, type Samples } from '../audio/signal'
+import { pitchOf } from '../casting/voiceSample'
 
 /** The recordings a take can be compared with: the clip it was made from, the calm clip of the same character, and those of everybody in the story. */
 export interface Reference {
   clip: Samples
   calm: Samples
   cast?: readonly Samples[]
+  /** The pitch that the lines from this clip have in common, in semitones. */
+  pitch?: number
 }
 
 const RUMBLE = 65 // Hz; no voice goes so low
@@ -18,6 +22,21 @@ const TRUSTED = 4 // seconds
 const ROOM = 0.5
 const EVEN = { under: 9, ratio: 2, comes: 0.008, goes: 0.12 } // dB under the loud parts, and seconds
 const EDGE = 0.004 // seconds; a take should not click
+
+/** A listener hears another person when neighbouring lines lie three semitones apart, which the speech model does by itself. */
+const PITCH = { mood: 0.4, comes: 0.75, most: 3.5, mistake: 8 } // shares, and semitones
+
+/** Where the lines of a clip should lie: at its own pitch; a mood lifts or lowers the calm voice less than its clip does. */
+export function commonPitch(clip: Samples, calm: Samples): number | undefined {
+  const [here, usual] = [pitchOf(clip), pitchOf(calm)]
+  return here === undefined || usual === undefined ? here : usual + (here - usual) * PITCH.mood
+}
+/** How many semitones a take comes towards the pitch of the others. Some of the distance stays: a take that was chosen because it is higher is still higher. */
+export function approach(take: Samples, wanted?: number): number {
+  const pitch = pitchOf(take)
+  if (pitch === undefined || wanted === undefined || Math.abs(wanted - pitch) > PITCH.mistake) return 0
+  return Math.max(-PITCH.most, Math.min(PITCH.most, (wanted - pitch) * PITCH.comes))
+}
 
 const colours = new WeakMap<Samples, number[]>()
 function colourOf(sound: Samples): number[] {
@@ -52,13 +71,14 @@ export function evened(sound: Samples): Samples {
 }
 
 const done = new WeakMap<Samples, { how: string; sound: Samples }>()
-/** What a studio does to every recorded line: no rumble, the colour of one microphone, an even level. The same object for the same wishes. */
+/** What a studio does to every recorded line: the pitch of its neighbours, no rumble, the colour of one microphone, an even level. The same object for the same wishes. */
 export function polished(take: Samples, reference?: Reference): Samples {
   const gains = reference && matching(take, reference)
-  const how = String(gains?.map((gain) => gain.toFixed(1)))
+  const higher = Math.round(approach(take, reference?.pitch) * 10) / 10
+  const how = String([higher, ...(gains ?? []).map((gain) => gain.toFixed(1))])
   const known = done.get(take)
   if (known?.how === how) return known.sound
-  const clear = highPassed(take, RUMBLE)
+  const clear = highPassed(intoned(take, higher), RUMBLE)
   const sound = evened(gains ? equalised(clear, BANDS, gains) : clear)
   const size = Math.min(sound.length / 2, EDGE * RATE)
   for (let i = 0; i < size; i++) {

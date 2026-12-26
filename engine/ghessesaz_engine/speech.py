@@ -21,6 +21,11 @@ class Speaker(Protocol):
 PHONEME = re.compile(r"(<(?:en|fr):[^<>\s]{1,2}>)")
 
 
+# A mark that is always a token of its own. Behind it, the space at the start of a text is kept.
+MARK = "،"
+SPACE = "Ġ"
+
+
 class PhonemeFrontend:
     """Pokka reads phoneme tokens (`<en:k>`, `<fr:e>`) only in English and French. Here they may stand between Persian words."""
 
@@ -28,15 +33,25 @@ class PhonemeFrontend:
         self._frontend = frontend
 
     def encode(self, language: str, text: str, **options) -> list[int]:
-        tokens: list[int] = []
-        for part in PHONEME.split(text):
-            number = self._frontend.tokenizer.token_to_id(part) if PHONEME.fullmatch(part) else None
-            if number is not None and tokens:
-                tokens.append(number)
-            elif part or not tokens:
-                encoded = self._frontend.encode(language, part, **options)
-                # Every call starts with the token of the language, which belongs only at the beginning.
-                tokens += encoded[1:] if tokens else encoded
+        parts = PHONEME.split(text)
+        number = self._frontend.tokenizer.token_to_id
+        if not any(PHONEME.fullmatch(part) and number(part) is not None for part in parts):
+            return self._frontend.encode(language, text, **options)
+        # Every call starts with the token of the language, which belongs only at the beginning.
+        tokens = self._frontend.encode(language, "", **options)
+        first = len(tokens)
+        for part in parts:
+            if PHONEME.fullmatch(part) and (phoneme := number(part)) is not None:
+                tokens.append(phoneme)
+                continue
+            # The frontend drops the spaces at both ends of a text. They tell where a word begins: without them a word in
+            # phonemes sticks to the one before it, and the one after it falls apart into letters.
+            if words := part.strip():
+                spaced = part[0].isspace() and len(tokens) > first
+                encoded = self._frontend.encode(language, f"{MARK} {words}" if spaced else words, **options)
+                tokens += encoded[first + spaced :]
+            if part[-1:].isspace():
+                tokens.append(number(SPACE))
         return tokens
 
 

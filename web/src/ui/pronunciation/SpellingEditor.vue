@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Delete } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
-import { CONSONANTS, guessSounds, inSlashes, isIpa, readIpa, VOWELS } from '@/domain/text/phonemes'
+import { CONSONANTS, guessSounds, inSlashes, isIpa, readIpa, VOWELS, type Phoneme } from '@/domain/text/phonemes'
+import { usePlayer } from '../player'
+import { phonemeSound } from './phonemeSound'
 
 /** How a word should sound: by marks on its letters, by phonemes, or with another spelling. */
 const props = defineProps<{ word: string }>()
@@ -34,9 +36,12 @@ function toggle(mark: string) {
   written[letter.value] = now[0] + others.join('') + (now.includes(mark) ? '' : mark)
   use.value = written.join('').normalize('NFC')
 }
-function insert(sound: string) {
-  use.value = inSlashes(sounds.value.toSpliced(caret.value, 0, sound))
+const { play } = usePlayer()
+/** It is heard as well, in its familiar word: hardly anybody knows these signs by heart. */
+function insert({ ipa }: Phoneme) {
+  use.value = inSlashes(sounds.value.toSpliced(caret.value, 0, ipa))
   caret.value++
+  void play(`phoneme-${ipa}`, phonemeSound({ ipa }))
 }
 function erase() {
   if (!caret.value) return
@@ -63,9 +68,9 @@ const unreadable = computed(() => byPhonemes.value && !sounds.value.length)
         <button type="button" class="erase" :disabled="!caret" aria-label="پاک کردن فونم پیش از نشانگر" title="پاک کردن" @click="erase"><Delete :size="20" aria-hidden="true" /></button>
       </div>
       <p v-if="unreadable" class="warn" role="status">دست‌کم یک فونم فارسی لازم است.</p>
-      <p class="quiet">فارسی مصوت کوتاه را نمی‌نویسد، پس حدس اول شاید <span class="ipa">æ e o</span> کم داشته باشد. جایش را بزن و از پایین اضافه کن.</p>
+      <p class="quiet">فارسی مصوت کوتاه را نمی‌نویسد، پس حدس اول شاید <span class="ipa">æ e o</span> کم داشته باشد. جایش را بزن و از پایین اضافه کن؛ هر فونم را که بزنی، در یک کلمهٔ آشنا می‌شنوی.</p>
       <div v-for="(group, name) in { مصوت: VOWELS, صامت: CONSONANTS }" :key="name" class="keys" role="group" :aria-label="name">
-        <button v-for="{ ipa, letters: written, word: example } in group" :key="ipa" type="button" class="key" :title="`مثل «${example}»`" @click="insert(ipa)"><b class="ipa">{{ ipa }}</b><small>{{ written }}</small></button>
+        <button v-for="phoneme in group" :key="phoneme.ipa" type="button" class="key" :title="`مثل «${phoneme.word}»`" @click="insert(phoneme)"><b class="ipa">{{ phoneme.ipa }}</b><small>{{ phoneme.letters }}</small></button>
       </div>
     </template>
 

@@ -77,7 +77,7 @@ function save(format: 'mp3' | 'm4b' | 'wav' | 'page' | 'video', shape?: Shape) {
       </fieldset>
       <fieldset>
         <legend>صدای گوینده‌ها</legend>
-        <label class="loud"><input type="checkbox" :checked="!story.project.finish.raw" @change="change({ raw: !($event.target as HTMLInputElement).checked })" /><span><b>پرداخت استودیویی</b> <span class="quiet">صداهای بم مزاحم گرفته می‌شود، رنگ صدای هر نقش در همهٔ جمله‌ها یکی و بلندی هجاها یکدست می‌شود. برای مقایسه خاموشش کن و گوش بده.</span></span></label>
+        <label class="loud"><input type="checkbox" :checked="!story.project.finish.raw" @change="change({ raw: !($event.target as HTMLInputElement).checked })" /><span><b>پرداخت استودیویی</b> <span class="quiet">صداهای بم مزاحم گرفته می‌شود، رنگ و زیروبمی صدای هر نقش در همهٔ جمله‌ها نزدیک و بلندی هجاها یکدست می‌شود. برای مقایسه خاموشش کن و گوش بده.</span></span></label>
       </fieldset>
       <p v-if="!sound.chapters.length" class="quiet">برای فصل‌بندی، روی یک جمله کلیک راست کن و «فصل تازه از این‌جا» را بزن. فصل‌ها در برنامه‌های پادکست دیده می‌شوند.</p>
       <p v-else>فصل‌ها: {{ sound.chapters.map(({ title }) => title).join('، ') }}</p>
