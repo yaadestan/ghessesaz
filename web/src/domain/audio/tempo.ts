@@ -133,4 +133,3 @@ export function stretch(sound: Samples, paces: readonly Pace[], speed = 1): Stre
     },
   }
 }
-export const paced = (sound: Samples, paces: readonly Pace[]): Samples => stretch(sound, paces).sound

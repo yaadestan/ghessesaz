@@ -1,4 +1,5 @@
 import { GENDERS, named, type Gender } from '../casting/gender'
+import { literal } from '../text/pattern'
 
 /** What is known about a voice, for people to read and for the program to find who it suits. */
 export interface VoiceCard {
@@ -44,11 +45,10 @@ export const writeCard = ({ name, gender, age, roles, about }: VoiceCard) =>
 /** The card in one line: «زن، میان‌سال». */
 export const cardLine = ({ gender, age }: VoiceCard) => [gender && GENDERS[gender], age].filter(Boolean).join('، ')
 
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 /** How well a voice suits a character, by its card: 2 for its role, 1 for its gender, 0 for not known. */
-export function suits({ gender, roles = [] }: VoiceCard, character: string, wanted?: Gender): number {
+export function suits({ gender: said, roles = [] }: VoiceCard, character: string, wanted?: Gender): number {
+  const gender = said ?? roles.map(genderNamed).find(Boolean)
   if (gender && wanted && gender !== wanted) return 0
-  if (roles.some((role) => !genderNamed(role) && named(escaped(role)).test(character))) return 2
+  if (roles.some((role) => !genderNamed(role) && named(literal(role)).test(character))) return 2
   return gender && gender === wanted && (!roles.length || roles.some((role) => genderNamed(role) === gender)) ? 1 : 0
 }

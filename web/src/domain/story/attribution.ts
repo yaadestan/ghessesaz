@@ -17,7 +17,7 @@ const SAYING_VERB = new RegExp(`(?<!\\p{L})(?:${SAYING})(?!\\p{L})`, 'u')
 const SUBJECT_END = /^(?:با|به|از|در|که|رو|را|تا|هم|بلند|آرام|آروم|آهسته|یواش|سریع|زود|خیلی|یهو|ناگهان|دوباره|باز)$/u
 const FILLERS = /^(?:و|بعد|سپس|پس|اما|ولی|آن‌وقت|اون‌وقت|یهو|ناگهان|یک‌دفعه|بالاخره|وقتی|اول|آخر|آقا|خانم|خانوم)$/u
 const PRONOUNS = /^(?:او|اون|آن|این|وی|خودش|من|ما)$/u
-const QUOTE = /«([^»]*)»|“([^”]*)”|"([^"\n]*)"/gu
+const QUOTE = /«((?:[^«»]|«[^«»]*»)*)»|“([^”]*)”|"([^"\n]*)"/gu
 const SENTENCE_END = /[.!?؟…؛\n]/u
 
 export const saysSomething = (text: string) => SAYING_VERB.test(text)

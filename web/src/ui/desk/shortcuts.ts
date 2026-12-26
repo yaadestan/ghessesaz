@@ -21,7 +21,10 @@ export const SHORTCUTS: readonly [title: string, keys: readonly [keys: string, w
   ['همه‌جا', [['Ctrl F', 'جست‌وجوی جمله‌ها و همهٔ کارها'], ['V', 'مرور: جمله‌هایی که بهتر است بشنوی'], ['Ctrl Z', 'برگرداندن'], ['Ctrl Y', 'انجام دوباره'], ['?', 'همین راهنما']]],
 ]
 
-const LETTERS = '[role="textbox"], input:not([type="range"], [type="radio"], [type="checkbox"]), textarea, select'
+/** Fields of a form, where the keys of the story mean something else or nothing. */
+const FIELDS = 'input:not([type="range"], [type="radio"], [type="checkbox"]), textarea, select'
+const LETTERS = `[role="textbox"], ${FIELDS}`
+const FROM_FIELDS = ['Ctrl+Enter', 'Ctrl+KeyF']
 
 /** The keyboard of the studio. Letters go by their place on the keyboard, so that they work in Persian too. */
 export function useShortcuts(view: { help(): void; fold(): void; find(): void }) {
@@ -106,7 +109,11 @@ export function useShortcuts(view: { help(): void; fold(): void; find(): void })
     'Ctrl+KeyF': view.find,
     'Ctrl+KeyD': () => line() && story.duplicate(line()!.id),
     'Ctrl+KeyK': () => line() && isSpeech(line()!) && desk.correct(),
-    'Ctrl+Enter': () => next.value?.run(),
+    'Ctrl+Enter': () => {
+      // What is being written is a part of the story only once the field is left.
+      if ((document.activeElement as HTMLElement | null)?.matches(LETTERS)) (document.activeElement as HTMLElement).blur()
+      return next.value?.run()
+    },
     'Alt+ArrowUp': () => line() && story.shiftEntry(line()!.id, -1),
     'Alt+ArrowDown': () => line() && story.shiftEntry(line()!.id, 1),
   }
@@ -119,6 +126,7 @@ export function useShortcuts(view: { help(): void; fold(): void; find(): void })
     // Letters that are being written are undone by the browser itself.
     const now = line()
     if (writing && keys.endsWith('KeyZ') && !(target.matches('[role="textbox"]') && now && isSpeech(now) && target.textContent === now.text)) return
+    if (target.closest(FIELDS) && !FROM_FIELDS.includes(keys)) return
     const act = ALWAYS[keys] ?? (writing ? undefined : KEYS[keys])
     if (!act) return
     // A control that was reached with the keyboard keeps the keys that work it.

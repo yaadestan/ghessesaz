@@ -14,6 +14,7 @@ import { decode } from '@/infrastructure/audio/codec'
 import { packLibrary, unpackLibrary } from '@/infrastructure/storage/backupFile'
 import { fa } from '../digits'
 import { assetStore, soundAt, voiceFolder } from '../services'
+import { stored } from '../stored'
 
 /** A sound from the library, for a place in a story. */
 export interface Chosen {
@@ -34,6 +35,9 @@ const LONGEST = 300 // seconds
 const DEEP = 150 // Hz; below it a voice is called deep
 const HIGH = 230
 const folderId = (place: string, mood: Mood, nth: number) => `folder-${place}-${mood}-${nth}`
+const originOf = ({ path, size, changedAt }: { path: string; size: number; changedAt: number }) => `${path}|${size}|${changedAt}`
+/** Without its place in the folder of this computer: in a backup it belongs to none. */
+const anywhere = ({ origin: _, ...asset }: Asset): Asset => asset
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/')
 interface CardText {
   path: string
@@ -63,6 +67,8 @@ export const useLibrary = defineStore('library', () => {
   /** What was done, when it needs a word. */
   const notice = ref('')
   let opened: Promise<void> | undefined
+  /** Voices of the folder that the user took out of the library: they come back only when their file is another one. */
+  const dismissed = stored('ghessesaz-dismissed-voices', { origins: [] as string[] })
 
   /** Reads the descriptions once. What the user changed about a sound of the program takes its place. */
   const open = () =>
@@ -106,15 +112,18 @@ export const useLibrary = defineStore('library', () => {
     }
   }
 
-  async function attempt<T>(what: string, work: () => Promise<T>): Promise<T | undefined> {
+  let working = 0
+  /** `quietly`: what the user did not ask for does not wipe away what they were told. */
+  async function attempt<T>(what: string, work: () => Promise<T>, quietly = false): Promise<T | undefined> {
+    working++
     busy.value = what
-    error.value = ''
+    if (!quietly) error.value = ''
     try {
       return await work()
     } catch (problem) {
       error.value = problem instanceof Error ? problem.message : String(problem)
     } finally {
-      busy.value = ''
+      if (!--working) busy.value = ''
     }
   }
 
@@ -128,6 +137,7 @@ export const useLibrary = defineStore('library', () => {
       const { mood, nth } = clip
       const id = folderId(place, mood, nth)
       const origin = originOf(clip)
+      if (origin && dismissed.value.origins.includes(origin)) continue
       const known = assets.value.find((asset) => asset.id === id)
       const actor = { id: `folder-${place}`, name, source: 'uploaded' as const, ...(card && { card }), ...(nth && { spare: true as const }) }
       const about = { name: `${name}، ${MOODS[mood]}`, tags: tidyTags([name, ...(card ? cardLine(card).split('، ') : [])]), actor }
@@ -174,18 +184,22 @@ export const useLibrary = defineStore('library', () => {
 
   /** What is new or changed in the folder of voices on this computer comes in, and what was taken out of it goes. */
   const readFolder = async () => {
-    const { files, cards } = await voiceFolder.list()
+    const { files, cards, complete } = await voiceFolder.list()
     await open()
     const { voices } = voicesIn(files.map((file) => ({ file, path: file.path })))
     for (const voice of voices) {
       busy.value = `خواندن صدای «${voice.name}»`
-      await keepVoice(voice, cards, ({ path }) => voiceFolder.read(path).then(decode).catch(() => undefined), ({ file }) => `${file.path}|${file.size}|${file.changedAt}`)
+      await keepVoice(voice, cards, ({ path }) => voiceFolder.read(path).then(decode).catch(() => undefined), ({ file }) => originOf(file))
     }
+    // A folder that was moved or could not be read to its end says nothing about what is gone.
+    if (!complete || !voices.length) return
+    const origins = new Set(files.map(originOf))
+    dismissed.value.origins = dismissed.value.origins.filter((origin) => origins.has(origin))
     const there = new Set(voices.flatMap(({ place, clips }) => clips.map(({ mood, nth }) => folderId(place, mood, nth))))
     const gone = assets.value.filter(({ id, origin }) => origin && !there.has(id)).map(({ id }) => id)
-    if (gone.length) await remove(gone)
+    if (gone.length) await drop(gone)
   }
-  const refreshFolder = () => attempt('خواندن پوشهٔ صداها', readFolder)
+  const refreshFolder = () => attempt('خواندن پوشهٔ صداها', readFolder, true)
 
   /** A sound of the internet comes into the library with the name of its maker. The same one comes only once. */
   async function fetchFound(found: FoundSound, kind?: Kind): Promise<Asset | undefined> {
@@ -202,6 +216,11 @@ export const useLibrary = defineStore('library', () => {
   }
   /** Sounds of the program stay, but what the user changed about them is forgotten. */
   async function remove(ids: readonly string[]) {
+    const origins = assets.value.flatMap(({ id, origin }) => (origin && ids.includes(id) ? [origin] : []))
+    if (origins.length) dismissed.value.origins.push(...origins)
+    await drop(ids)
+  }
+  async function drop(ids: readonly string[]) {
     await assetStore.remove(ids)
     await reload()
   }
@@ -212,10 +231,10 @@ export const useLibrary = defineStore('library', () => {
   }
 
   const isOwn = (asset: Asset) => !asset.file
-  const save = async () => packLibrary(await Promise.all(assets.value.filter(({ file, favourite }) => !file || favourite).map(async (asset) => ({ asset, sound: await assetStore.sound(asset.id) }))))
+  const save = async () => packLibrary(await Promise.all(assets.value.filter(({ file, favourite }) => !file || favourite).map(async (asset) => ({ asset: anywhere(asset), sound: await assetStore.sound(asset.id) }))))
   const restore = (file: File) =>
     attempt('آوردن کتابخانه', async () => {
-      const found = unpackLibrary(new Uint8Array(await file.arrayBuffer()))
+      const found = unpackLibrary(new Uint8Array(await file.arrayBuffer())).map(({ asset, sound }) => ({ asset: anywhere(asset), sound }))
       for (const { asset, sound } of found) await assetStore.save(asset, sound)
       put(found.map(({ asset }) => asset))
     })

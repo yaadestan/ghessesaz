@@ -3,15 +3,22 @@ import { attribute, sameCharacter, saysSomething, subjectOf } from './attributio
 import { plainText } from './delivery'
 import { moodFromDirection, moodFromSpeech, type Mood } from './mood'
 import { isNote } from './notes'
+import { bareLine, SPOKEN } from './scriptForm'
+import { stageDirection } from './stageDirection'
 import { NARRATOR, type Entry } from './story'
 
-const NAMED = /^([^:«»"“”.!?؟…]{1,40}?)\s*(?:[(（]([^)）]*)[)）])?\s*:\s*(.+)$/u
 const TAG = /\[([^\]]*)\]/gu
 const PAUSE = /^~\s*(\d+(?:\.\d+)?)?$/u
 const CUE = /^\*\s*([^|]+?)\s*(?:\|\s*(\d+(?:\.\d+)?)\s*)?(?:\|\s*(.+))?$/u
 const AMBIENCE = /^&\s*([^|]*?)\s*(?:\|\s*(.+))?$/u
 /** A first line of a few words without any punctuation is the story's name, not its first sentence. */
 const TITLE = /^[\p{L}\p{M}\u200c ]{2,40}$/u
+/** …unless it is how a story begins and the story goes on right after it. */
+const OPENING = /^(?:یکی بود|روزی|یه روز|یک روز|در روزگار|سال‌?ها پیش)(?!\p{L})/u
+const isTitle = (line: string, next: string) => TITLE.test(line) && (!next || !OPENING.test(line))
+/** «سلام» in quotation marks, whole. */
+const QUOTED = /^(?:«((?:[^«»]|«[^«»]*»)*)»|“([^”]*)”|"([^"]*)")$/u
+const LONGEST_TITLE = 40
 const DEFAULT_SECONDS = { pause: 1, cue: 4 }
 
 /** The mood that the tags of a line name. */
@@ -20,11 +27,23 @@ const moodOfTags = (text: string): Mood | undefined => [...text.matchAll(TAG)].m
 /** Prose is understood from its sentences, where tags would be in the way; only `[pause:x]` stays, for the splitter. */
 const withoutTags = (text: string) => text.replace(TAG, (tag: string, inside: string) => (inside.startsWith('pause:') ? tag : ' ')).replace(/\s+/gu, ' ').trim()
 
+const linesOf = (source: string) => normalizeCharacters(source).split('\n').map(bareLine)
+
+/** A name for the story: its title, or the beginning of its first sentence. */
+export function titleOf(source: string): string | undefined {
+  const first = linesOf(source).map((line) => line.replace(/^[#\s`]+/u, '')).find((line) => line && !isNote(line) && !/^[~*&]/u.test(line) && !stageDirection(line))
+  if (!first) return undefined
+  const sentence = (SPOKEN.exec(first)?.[3] ?? first).replace(TAG, ' ').replace(/[«»“”"]/gu, '').trim().split(/(?<=[!?؟])\s|[.…؛:\n]/u)[0]!.trim()
+  if (sentence.length <= LONGEST_TITLE) return sentence || undefined
+  return sentence.slice(0, LONGEST_TITLE + 1).replace(/[،\s]+\S*$/u, '')
+}
+
 /**
  * Reads a story in either form, line by line:
  *
  * - a script: «گرگ: سلام», «پیرزن (ترسیده): [gasps] کمک!» (tags stay for the actor), `~ 1.5` (a pause), `* در | 3 | door creaks` (a sound),
  *   `& جنگل | quiet forest` (a background from here on), `&` (no background from here on), `# …` (a comment); `@ …` and `% …` are for `parseNotes`;
+ *   a pause or a sound may also stand alone in brackets, as in a play: «(مکث)», «[صدای در]»;
  * - prose: «گرگ با عصبانیت گفت: «وایسا!»», where speakers and moods are worked out from the sentence.
  */
 export function parseScript(source: string, newId: () => string): Entry[] {
@@ -39,8 +58,12 @@ export function parseScript(source: string, newId: () => string): Entry[] {
     })
   }
 
-  const lines = normalizeCharacters(source).split('\n').map((line) => line.replaceAll('**', '').trim()).filter(Boolean) // chat assistants like bold names
-  if (lines.length > 1 && TITLE.test(lines[0]!)) lines.shift()
+  const all = linesOf(source)
+  const lines = all.filter(Boolean)
+  if (lines.length > 1 && isTitle(lines[0]!, all[all.indexOf(lines[0]!) + 1]!)) lines.shift()
+  const before = Map.groupBy(lines, (line) => SPOKEN.exec(line)?.[1]!.trim())
+  /** Words in quotation marks after a colon are of a script when a name stands before it, and not «پیرزن با خودش فکر کرد: «…»». */
+  const isName = (name: string, direction?: string) => !saysSomething(name) && (direction !== undefined || !name.includes(' ') || known.includes(name) || before.get(name)!.length > 1)
 
   for (const line of lines) {
     if (/^(?:#|```)/u.test(line) || isNote(line)) continue
@@ -59,10 +82,16 @@ export function parseScript(source: string, newId: () => string): Entry[] {
       entries.push({ kind: 'ambience', id: newId(), label: ambience[1]!, ...(ambience[2] && { prompt: ambience[2] }) })
       continue
     }
-    const named = NAMED.exec(line)
-    if (named && !/[«“"]/u.test(line.slice(0, line.indexOf(':') + 3))) {
+    const stage = stageDirection(line)
+    if (stage) {
+      entries.push({ ...stage, id: newId() })
+      continue
+    }
+    const named = SPOKEN.exec(line)
+    if (named && (!/^[«“"]/u.test(named[3]!) || isName(named[1]!.trim(), named[2]))) {
       const [, name, direction = '', rest] = named as unknown as [string, string, string | undefined, string]
-      const words = rest.trim()
+      const quote = QUOTED.exec(rest.trim())
+      const words = (quote?.[1] ?? quote?.[2] ?? quote?.[3] ?? rest).trim()
       const mood = moodOfTags(words)
       if (saysSomething(name)) {
         // «پیرزن با ترس گفت: کمک!» without quotation marks

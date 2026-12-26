@@ -59,7 +59,11 @@ const count = computed(() => (maker.value === 'model' && settings.soundMaker !==
 const request = computed(() => ({ kind: kind.value, prompt: prompt.value, seconds: length.value, loop: looped.value, ...(eleven.value && kind.value !== 'music' && { influence: influence.value }) }))
 const price = computed(() => (maker.value === 'program' ? 'رایگان و بدون اینترنت. هر بار یکی دیگر می‌سازد؛ ساده‌تر از کار آهنگساز است.' : sounds.priceOf(Array.from({ length: count.value }, () => request.value))))
 const ready = computed(() => maker.value === 'program' || Boolean(prompt.value.trim() && settings.canMakeSounds))
+const making = ref(false)
 async function make() {
+  // Another work of the library may end while this one goes on: a second click would pay twice.
+  if (making.value) return
+  making.value = true
   let kept = 0
   const [wanted, total, seconds] = [{ ...request.value }, count.value, length.value]
   const by = {
@@ -81,7 +85,7 @@ async function make() {
       await library.keep(await generator.generate(wanted), total > 1 ? { ...by, name: `${by.name} (نسخهٔ ${fa(kept + 1)})` } : by)
       kept++
     }
-  })
+  }).finally(() => (making.value = false))
   if (kept) emit('made', kept)
 }
 </script>
@@ -106,7 +110,7 @@ async function make() {
     <fieldset v-if="maker === 'model' && settings.soundMaker !== 'computer'"><legend>چند نسخه، تا بهترینش را برداری؟</legend><button v-for="n in VERSIONS" :key="n" type="button" class="choice" :aria-pressed="versions === n" @click="versions = n">{{ fa(n) }}</button></fieldset>
     <AccountCredit v-if="eleven" />
     <label class="length">چند ثانیه؟ <b>{{ fa(length) }}</b><input v-model.number="length" type="range" dir="ltr" :step="kind === 'effect' ? 0.1 : 1" :min="LENGTHS[kind][0]" :max="LENGTHS[kind][1]" /></label>
-    <div class="actions"><button type="submit" class="primary" :disabled="!ready || Boolean(library.busy)"><Sparkles :size="18" aria-hidden="true" />{{ sounds.loading || (library.busy ? 'صبر کن…' : 'بساز') }}</button><span class="quiet">{{ price }}</span></div>
+    <div class="actions"><button type="submit" class="primary" :disabled="!ready || making || Boolean(library.busy)"><Sparkles :size="18" aria-hidden="true" />{{ sounds.loading || (making || library.busy ? 'صبر کن…' : 'بساز') }}</button><span class="quiet">{{ price }}</span></div>
   </form>
 </template>
 

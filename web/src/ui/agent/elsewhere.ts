@@ -167,8 +167,8 @@ export const elsewhereTools = {
       const seed = Math.max(0, ...(project.takes[segment.id] ?? []).map((take) => take.seed)) + 1
       const take = assess(words, audio, heard, seed, voiceOf(project, segment) ?? OWN_VOICE)
       showDesk()
-      await story.setTakes(segment.id, [...(project.takes[segment.id] ?? []), take])
-      await story.pin(segment.id, seed)
+      await story.addTake(segment.id, take, project)
+      await story.pin(segment.id, seed, project)
       if (by) await useLibrary().archive(audio, { name: `${segment.speaker}: ${plainText(segment.text)}`.slice(0, 60), kind: 'voice', mood: segment.mood, tags: [segment.speaker, by], credit })
       return {
         take: { line_id: short(segment.lineIds[0]!), seed, in_use: true, seconds: round(seconds(audio)), accuracy: round(take.accuracy), heard },

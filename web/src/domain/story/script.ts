@@ -1,4 +1,5 @@
 import { movedSpots, spotsIn } from '../text/lexicon'
+import { normalizeCharacters } from '../text/persian'
 import type { Mood } from './mood'
 import { isSpeech, NARRATOR, type Entry, type Speech } from './story'
 
@@ -9,12 +10,23 @@ export const insertAfter = (script: Script, id: string | undefined, ...added: En
 
 export const change = (script: Script, id: string, by: Partial<Entry>): Entry[] => script.map((entry) => {
     if (entry.id !== id) return entry
-    const changed = { ...entry, ...by } as Entry
+    const changed = { ...entry, ...by, ...('text' in by && { text: normalizeCharacters(by.text!) }) } as Entry
     return isSpeech(entry) && isSpeech(changed) && entry.said && changed.text !== entry.text ? { ...changed, said: movedSpots(entry.text, changed.text, entry.said) } : changed
   })
 
 /** A piece of a line, trimmed, with the sounds that its words were given. */
 const pieceOf = ({ text, said }: Speech, from: number, to?: number): Pick<Speech, 'text' | 'said'> => ({ text: text.slice(from, to).trim(), ...(said && { said: spotsIn(text, said, from, to) }) })
+
+/** Entries that were read again, with what is known about those that were there before: their ids, and what the text cannot say. */
+export function recognised(before: Script, now: Script): Entry[] {
+  const nameOf = (entry: Entry) => [entry.kind, isSpeech(entry) ? `${entry.speaker}|${entry.text}` : entry.kind === 'pause' ? '' : `${entry.label}|${entry.prompt ?? ''}`].join('|')
+  const left = Map.groupBy(before, nameOf)
+  return now.map((entry) => {
+    const old = left.get(nameOf(entry))?.shift()
+    if (!old) return entry
+    return { ...entry, id: old.id, ...(isSpeech(old) && old.said && { said: old.said }), ...('overlap' in old && old.overlap && { overlap: old.overlap }) } as Entry
+  })
+}
 
 export const without = (script: Script, id: string): Entry[] => script.filter((entry) => entry.id !== id)
 

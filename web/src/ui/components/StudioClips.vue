@@ -19,7 +19,7 @@ const casting = useCasting()
 const production = useProduction()
 const settings = useSettings()
 
-const previews = computed(() => casting.previews[character] ?? [])
+const previews = computed(() => casting.offersOf(character))
 const hired = computed(() => Boolean(story.project.studioVoices[character]))
 const refused = computed(() => refusedWords(casting.describe(character)))
 const pending = computed(() => casting.pending(character))
@@ -36,7 +36,7 @@ const pending = computed(() => casting.pending(character))
     <StudioKey v-if="!settings.elevenLabsKey.trim()" />
     <template v-else>
       <AccountCredit />
-      <label>این صدا چه جور باشد؟ (انگلیسی بهتر است)<textarea dir="ltr" rows="4" :value="casting.describe(character)" @change="casting.descriptions[character] = ($event.target as HTMLTextAreaElement).value" /></label>
+      <label>این صدا چه جور باشد؟ (انگلیسی بهتر است)<textarea dir="ltr" rows="4" :value="casting.describe(character)" @change="casting.describeAs(character, ($event.target as HTMLTextAreaElement).value)" /></label>
       <p v-if="refused.length" class="warn">ElevenLabs به احتمال زیاد این توصیف را به خاطر «{{ refused.join('، ') }}» نمی‌پذیرد. به جایش گویندهٔ بزرگسال را توصیف کن، مثلاً: <bdi dir="ltr">An Iranian woman in her twenties, an animation voice actress…</bdi></p>
       <button type="button" :class="{ primary: !hired && !previews.length }" :disabled="Boolean(casting.busy)" @click="casting.design(character)"><Sparkles :size="18" aria-hidden="true" />{{ hired || previews.length ? 'سه صدای دیگر پیشنهاد بده' : 'سه صدا پیشنهاد بده' }}</button>
       <p v-if="previews.length" class="quiet">هر صدا این لحن‌ها را پشت سر هم می‌گوید: {{ previews[0]!.lines.map(({ mood }) => MOODS[mood]).join('، ') }}. هر کدام را انتخاب کنی، نمونه‌ها از همان جدا می‌شوند و هزینهٔ دیگری ندارد.</p>

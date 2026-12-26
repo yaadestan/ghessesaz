@@ -24,6 +24,7 @@ const MOOD_OF = new Map((Object.keys(NAMES) as Mood[]).flatMap((mood) => NAMES[m
 const NEXT_TO_CALM: readonly Mood[] = ['soft', 'happy', 'sad', 'excited', 'afraid', 'angry']
 
 const plain = (name: string) => name.normalize('NFC').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c_]+/gu, ' ').trim()
+const withoutEnding = (file: string) => file.replace(/\.[^./]+$/u, '')
 /** «خوشحال ۲» and "happy (2)" are the second clips of a mood. */
 const moodNamed = (name: string) => MOOD_OF.get(plain(name).replace(/[\s\-–(]*\p{Nd}+\)?$/u, '').toLowerCase())
 
@@ -54,7 +55,7 @@ interface Place {
 
 function placeOf(path: string): Place | undefined {
   const folders = path.split('/')
-  const title = folders.pop()!.replace(/\.[^.]+$/u, '')
+  const title = withoutEnding(folders.pop()!)
   const [folder, above] = [folders.at(-1), folders.at(-2)]
   const gender = folders.map(genderNamed).findLast(Boolean)
   const mood = moodNamed(title)
@@ -70,7 +71,8 @@ function placeOf(path: string): Place | undefined {
 export function voicesIn<T>(files: readonly Placed<T>[]): { voices: FolderVoice<T>[]; others: Placed<T>[] } {
   const others: Placed<T>[] = []
   const found = files
-    .toSorted((a, b) => a.path.localeCompare(b.path, 'fa', { numeric: true }))
+    // Without the endings, so that «خوشحال.mp3» comes before «خوشحال ۲.mp3».
+    .toSorted((a, b) => withoutEnding(a.path).localeCompare(withoutEnding(b.path), 'fa', { numeric: true }))
     .flatMap((placed) => {
       const place = placeOf(placed.path)
       if (!place) others.push(placed)

@@ -24,6 +24,7 @@ export function normalizeCharacters(text: string): string {
     .replace(/./gu, (c) => VARIANTS[c] ?? c)
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/(?<=\d)٫(?=\d)/g, '.')
     .replace(/\u200c{2,}/g, ZWNJ)
     .replace(/[ \t]+/g, ' ')
 }
@@ -47,10 +48,19 @@ export function cardinal(n: number): string {
   return parts.join(' و ')
 }
 
+/** «دو و نیم», «سه ممیز بیست و پنج», «یک ممیز صفر پنج» */
+function decimal(whole: string, part: string): string {
+  if (part === '5') return whole === '0' ? 'نیم' : `${cardinal(Number(whole))} و نیم`
+  return [cardinal(Number(whole)), 'ممیز', ...part.match(/^0*(?=\d)/)![0].split('').map(() => ONES[0]!), cardinal(Number(part))].join(' ')
+}
+
 /** What the speech model should read: it has no number rules for Persian. */
 export function spokenNumbers(text: string): string {
-  return text.replace(/\d{1,3}(?:[,٬]\d{3})+|\d{1,12}/g, (digits) => cardinal(Number(digits.replace(/[,٬]/g, ''))))
+  return text.replace(/(?<![\d.])(\d{1,12})[.٫](\d{1,6})(?![\d]|\.\d)/g, (_, whole: string, part: string) => decimal(whole, part)).replace(/\d{1,3}(?:[,٬]\d{3})+|\d{1,12}/g, (digits) => cardinal(Number(digits.replace(/[,٬]/g, ''))))
 }
+
+/** The same for all ways to write one name: with a space, a half-space or none, and with letters of another keyboard. */
+export const foldName = (name: string) => name.replace(/[\u200c\u064b-\u0652\s]/gu, '').replace(/[يى]/gu, 'ی').replace(/ك/gu, 'ک').replace(/[أإآ]/gu, 'ا').replace(/ۀ|هٔ/gu, 'ه')
 
 /** Only the letters, without vowel marks, spaces and punctuation: what a recogniser can be expected to agree on. */
 export function letters(text: string): string {

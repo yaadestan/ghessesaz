@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { makeSounds, soundsToMake, type SoundJob } from '@/application/makeSounds'
 import type { SoundGenerator, SoundRequest } from '@/application/ports'
+import type { Project } from '@/application/project'
 import { CREDITS_A_SECOND, FAL_CENTS, MAKER_TAGS, MUSIC_DOLLARS } from '@/domain/library/soundMakers'
 import { confirmed } from '../ask'
 import { fa } from '../digits'
@@ -54,9 +55,9 @@ export const useSounds = defineStore('sounds', () => {
   const knownOf = (jobs: readonly SoundJob[]) => jobs.filter(({ request }) => library.assets.some(({ prompt }) => prompt === request.prompt))
   const archived = new WeakSet<Float32Array>()
   /** Into the story, and into the library for the next ones: also a sound that is replaced later was paid for. */
-  async function keep({ id, name, score, request }: SoundJob, sound: Float32Array<ArrayBuffer>) {
-    if (score) await story.setMusic(score, { name, sound, gain: 0 })
-    else await story.setCueSound(id, sound)
+  async function keep({ id, name, score, request }: SoundJob, sound: Float32Array<ArrayBuffer>, project: Project) {
+    if (score) await story.setMusic(score, { name, sound, gain: 0 }, undefined, project)
+    else await story.setCueSound(id, sound, undefined, project)
     if (archived.has(sound)) return
     archived.add(sound)
     await library.archive(sound, { name: name || request.prompt.slice(0, 60), kind: request.kind, tags: [MAKER_TAGS[settings.soundMaker]], prompt: request.prompt })
@@ -65,6 +66,7 @@ export const useSounds = defineStore('sounds', () => {
   async function make(jobs: readonly SoundJob[]) {
     if (working.value || loading.value) return
     error.value = ''
+    const { project } = story
     try {
       await library.open()
       const known = knownOf(jobs)
@@ -72,7 +74,7 @@ export const useSounds = defineStore('sounds', () => {
       // One free sound needs no question.
       if (!(settings.soundMaker === 'computer' && jobs.length === 1) && !(await confirmed(jobs.length === 1 ? `«${jobs[0]!.name || 'صدا'}» ساخته شود؟` : `${fa(jobs.length)} صدا ساخته شود؟`, 'بساز', priceOf(jobs.map(({ request }) => request)) + reminder))) return
       const generator = await readyGenerator(jobs.map(({ request }) => request))
-      if (generator) await makeSounds(generator, jobs, ({ id }) => (working.value = id), keep)
+      if (generator) await makeSounds(generator, jobs, ({ id }) => (working.value = id), (job, sound) => keep(job, sound, project))
     } catch (problem) {
       error.value = problem instanceof Error ? problem.message : String(problem)
     } finally {

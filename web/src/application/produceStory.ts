@@ -1,6 +1,6 @@
 import { seconds, trim, type Samples } from '@/domain/audio/signal'
 import { segmentsOf, type Segment } from '@/domain/production/segment'
-import { assess as assessHere, flaws, isSound, type Take } from '@/domain/production/take'
+import { assess as assessHere, flaws, isSound, OWN_VOICE, type Take } from '@/domain/production/take'
 import type { Performer } from './performers'
 import { phrasingFor } from './phrasing'
 import type { Assess, Recognizer } from './ports'
@@ -101,7 +101,7 @@ export class StoryProduction {
   /** The best of the new takes, and the earlier ones of every voice that the character still has, which the user may return to. */
   private keep(project: Project, segment: Segment, made: readonly Take[]): Take[] {
     const voices = voicesOf(project, segment.speaker)
-    const earlier = (project.takes[segment.id] ?? []).filter((take) => voices.includes(take.voiceId))
+    const earlier = (project.takes[segment.id] ?? []).filter(({ voiceId }) => voiceId === OWN_VOICE || voices.includes(voiceId))
     return [...earlier, ...made.toSorted((a, b) => flaws(a) - flaws(b)).slice(0, KEPT)]
   }
 }

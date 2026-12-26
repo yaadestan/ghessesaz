@@ -10,7 +10,7 @@ const emit = defineEmits<{ done: [] }>()
 const story = useStory()
 const text = ref(story.project.source)
 async function read() {
-  if (!(await confirmed('خط‌ها از روی این متن دوباره ساخته شوند؟', 'دوباره بخوان', 'تغییرهایی که در استودیو روی خط‌ها داده‌ای جای خودشان را به این متن می‌دهند. صداهای نقش‌ها می‌مانند و با Ctrl+Z برمی‌گردد.'))) return
+  if (!(await confirmed('خط‌ها از روی این متن دوباره ساخته شوند؟', 'دوباره بخوان', 'تغییرهایی که در استودیو روی خط‌ها داده‌ای جای خودشان را به این متن می‌دهند. صدای نقش‌ها و خط‌هایی که عوض نشده‌اند می‌مانند، و با Ctrl+Z برمی‌گردد.'))) return
   await story.analyse(text.value)
   emit('done')
 }

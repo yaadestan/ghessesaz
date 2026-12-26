@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { reviewScript } from '@/domain/story/scriptReview'
+import { DEFAULT_WISHES } from '@/domain/story/promptWishes'
+import { change } from '@/domain/story/script'
+import { parseScript, titleOf } from '@/domain/story/scriptParser'
+import { respell } from '@/domain/text/lexicon'
+import { spokenNumbers } from '@/domain/text/persian'
+
+let id = 0
+const read = (text: string) => parseScript(text, () => String(++id)).map((entry) => (entry.kind === 'speech' ? `${entry.speaker}(${entry.mood}): ${entry.text}` : entry.kind === 'pause' ? `~${entry.seconds}` : `*${entry.label}`))
+
+describe('ways to write a script', () => {
+  it.each([
+    ['گرگ: «سلام خاله جان!»', ['گرگ(neutral): سلام خاله جان!']],
+    ['پیرزن: "سلام"', ['پیرزن(neutral): سلام']],
+    ['آقای گرگ (عصبانی): «برو!»', ['آقای گرگ(angry): برو!']],
+    ['گرگ [ترسیده]: کمک', ['گرگ(afraid): کمک']],
+    ['- گرگ: سلام', ['گرگ(neutral): سلام']],
+    ['گرگ: «اول» و بعد «دوم»', ['گرگ(neutral): «اول» و بعد «دوم»']],
+  ])('%s', (text, wanted) => expect(read(text)).toEqual(wanted))
+
+  it('leaves prose with a quote to the narrator', () => {
+    expect(read('پیرزن با خودش فکر کرد: «چه کنم؟»')[0]).toMatch(/^راوی/u)
+    expect(read('پیرزن گفت: «سلام.»')).toEqual(['راوی(neutral): پیرزن گفت:', 'پیرزن(neutral): سلام.'])
+  })
+  it('does not take a time for a name', () => expect(read('ساعت ۱۰:۳۰ بود و همه خواب بودند.')).toEqual(['راوی(neutral): ساعت 10:30 بود و همه خواب بودند.']))
+  it('keeps a quote in a quote whole', () => expect(read('گرگ گفت: «مادرت گفت «بیا» و رفت.»').at(-1)).toBe('گرگ(neutral): مادرت گفت «بیا» و رفت.'))
+  it('takes the beginning of a story for a title only when it stands alone', () => {
+    expect(read('یکی بود یکی نبود\nگرگ: سلام')).toHaveLength(2)
+    expect(read('یکی بود یکی نبود\n\nگرگ: سلام')).toHaveLength(1)
+    expect(read('شنل قرمزی\nگرگ: سلام')).toHaveLength(1)
+  })
+  it.each([
+    ['[سکوت ۱ ثانیه]', '~1'], ['(مکث)', '~1'], ['(مکث کوتاه)', '~0.5'], ['[pause: 1.5s]', '~1.5'], ['~ ۱٫۵', '~1.5'],
+    ['[صدا: رعد و برق]', '*رعد و برق'], ['(صدای در)', '*صدای در'], ['[SFX: door creaks]', '*door creaks'],
+  ])('%s is a pause or a sound', (text, wanted) => expect(read(text)).toEqual([wanted]))
+  it('says so when nothing can be spoken', () => expect(reviewScript('گرگ: …', DEFAULT_WISHES)).toHaveLength(1))
+})
+
+it('names a story by its title or its first sentence', () => {
+  expect(titleOf('شنل قرمزی\nراوی: یکی بود.')).toBe('شنل قرمزی')
+  expect(titleOf('راوی: یکی بود، یکی نبود. زیر گنبد کبود.')).toBe('یکی بود، یکی نبود')
+  expect(titleOf('در روزگاری خیلی خیلی دور در یک جنگل بزرگ گرگی زندگی می‌کرد که')!.length).toBeLessThanOrEqual(40)
+  expect(titleOf('\n')).toBeUndefined()
+})
+
+it.each([['3.5 متر', 'سه و نیم متر'], ['0.5', 'نیم'], ['2٫25', 'دو ممیز بیست و پنج'], ['1.05', 'یک ممیز صفر پنج'], ['سال 1400. بعد', 'سال هزار و چهارصد. بعد'], ['1,250', 'هزار و دویست و پنجاه']])('says %s', (text, said) => expect(spokenNumbers(text)).toBe(said))
+
+it('changes a word and not a part of another one', () => {
+  expect(respell('من می‌روم', [{ word: 'می', use: 'مِی' }])).toBe('من می‌روم')
+  expect(respell('می‌رود لب رود', [{ word: 'رود', use: 'رُود' }])).toBe('می‌رود لب رُود')
+  expect(respell('گل‌ها', [{ word: 'گل', use: 'گُل' }])).toBe('گُل‌ها')
+})
+
+it('writes edited lines with the letters of the program', () => {
+  const entries = parseScript('گرگ: سلام', () => 'a')
+  expect(change(entries, 'a', { text: 'بزي ۲' })[0]).toMatchObject({ text: 'بزی 2' })
+})

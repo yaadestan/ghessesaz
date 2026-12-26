@@ -1,3 +1,5 @@
+import { literal } from './pattern'
+
 /** Words the speech model is known to misread, with a replacement that listeners approved. See docs/knowledge/pokka.md. */
 export interface Replacement {
   word: string
@@ -9,8 +11,8 @@ export const LEXICON: readonly Replacement[] = [
   { word: 'آهای', use: 'آی' },
 ]
 
-const literal = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const whole = (word: string) => new RegExp(`(?<![\\p{L}\\p{M}])${literal(word)}(?![\\p{L}\\p{M}])`, 'gu')
+/** Whole words only. «رود» is not in «می‌رود», nor «می»; but «گل» is in «گل‌ها». */
+const whole = (word: string) => new RegExp(`(?<![\\p{L}\\p{M}])(?<!(?<!\\p{L})ن?می\\u200c)${literal(word)}(?![\\p{L}\\p{M}${/^ن?می$/u.test(word) ? '\\u200c' : ''}])`, 'gu')
 
 /** One word at one place: the nth time (from 0) that it is in a text. The same letters can be read in two ways in one sentence. */
 export interface Spot extends Replacement {

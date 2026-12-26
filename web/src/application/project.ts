@@ -210,7 +210,7 @@ export function editOf({ entries, edits, tracks, rests }: Project, id: string, t
   const key = takeKey(take)
   const here = <T extends { take: string }>(all: readonly T[] = []) => all.filter((one) => one.take === key)
   const { speed, paces, splices } = naturally(segment, take, own?.rests ?? rests, { speed: asked, paces: here(own?.paces), splices: here(own?.splices) })
-  if (!effects && speed === 1 && !paces.length && !splices.length) return own
+  if (!effects && speed === (own?.speed ?? 1) && !paces.length && !splices.length) return own
   return {
     ...own,
     ...(splices.length && { splices: [...splices.map((splice) => ({ ...splice, take: key })), ...(own?.splices ?? [])] }),

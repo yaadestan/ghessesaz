@@ -1,45 +1,54 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import type { Project } from '@/application/project'
 import { trim } from '@/domain/audio/signal'
 import type { Segment } from '@/domain/production/segment'
-import { Microphone } from '@/infrastructure/audio/microphone'
+import { NO_MICROPHONE, useMicrophone } from '../microphone'
 import { usePlayer } from '../player'
 import { useStory } from './story'
+
+const SHORTEST = 2400 // samples
 
 /** The user says a line themselves; it becomes one of its takes, and is used. */
 export const useRecorder = defineStore('recorder', () => {
   const story = useStory()
   const player = usePlayer()
+  const microphone = useMicrophone()
   /** The id of the segment that is being recorded. */
   const recording = ref('')
   const error = ref('')
-  let microphone: Microphone | undefined
+  let line: { segment: Segment; made: Project } | undefined
   let waiting = false
 
   async function start(segment: Segment) {
     player.stop()
     error.value = ''
     waiting = true
+    line = { segment, made: story.project }
     try {
-      microphone = await Microphone.start()
-      recording.value = segment.id
+      if (await microphone.start()) recording.value = segment.id
     } catch {
-      error.value = 'به میکروفون دسترسی ندارم. در نوار آدرس مرورگر اجازه‌اش را بده.'
+      error.value = NO_MICROPHONE
     } finally {
       waiting = false
     }
   }
-  async function finish(segment: Segment) {
-    const recorded = microphone
-    microphone = undefined
+  async function finish() {
+    const said = line
     recording.value = ''
-    if (!recorded) return
-    const sound = trim(await recorded.stop())
-    if (sound.length < 2400) return void (error.value = 'صدایی نشنیدم. میکروفون را نگاه کن و دوباره بگو.')
-    await story.addOwnTake(segment, sound)
+    const recorded = await microphone.stop()
+    if (!recorded || !said) return
+    const sound = trim(recorded)
+    if (sound.length < SHORTEST) return void (error.value = 'صدایی نشنیدم. میکروفون را نگاه کن و دوباره بگو.')
+    await story.addOwnTake(said.segment, sound, said.made)
   }
   /** Starts, and ends what was started. */
-  const toggle = (segment: Segment) => (waiting ? undefined : recording.value ? finish(story.segments.find(({ id }) => id === recording.value) ?? segment) : start(segment))
+  const toggle = (segment: Segment) => (waiting ? undefined : recording.value ? finish() : start(segment))
+  // Nobody sees the button that ends it any more.
+  watch(() => story.project.id, () => {
+    recording.value = ''
+    microphone.drop()
+  })
 
   return { recording, error, toggle }
 })

@@ -3,7 +3,7 @@ import { misreadWords } from '../text/lexicon'
 import { hasNotes, plainText } from './delivery'
 import { MOODS, moodFromDirection } from './mood'
 import { isGoodNote, isNote, MUSIC_PLACES, parseNotes } from './notes'
-import { LONGEST_LINE, OTHER, SPOKEN } from './scriptForm'
+import { bareLine, LONGEST_LINE, OTHER, SPOKEN } from './scriptForm'
 import { parseScript } from './scriptParser'
 import { wantsIntro, wantsOutro, WORDS_A_MINUTE, type PromptWishes } from './promptWishes'
 import { charactersOf, isSpeech, moodsOf, NARRATOR } from './story'
@@ -38,7 +38,7 @@ export const LINE_RULES: readonly { kind: LineKind; only?: 'pokka'; breaks: (sai
   { kind: 'tags', only: 'pokka', breaks: ({ text }) => hasNotes(text), text: 'Pokka تگ نمی‌فهمد', request: 'Remove the square-bracket tags and IPA from these lines' },
 ]
 
-const linesOf = (script: string) => script.split('\n').map((line) => line.replaceAll('**', '').trim()).filter(Boolean)
+const linesOf = (script: string) => script.split('\n').map(bareLine).filter(Boolean)
 const quoted = (line: string) => `«${line.length > 45 ? `${line.slice(0, 45)}…` : line}»`
 
 export const spokenWords = (script: string) => {
@@ -47,7 +47,7 @@ export const spokenWords = (script: string) => {
 }
 
 /** Whether there is any line of the form «name: words». */
-export const isScript = (text: string) => text.split('\n').some((line) => !OTHER.test(line.trim()) && SPOKEN.test(line.replaceAll('**', '').trim()))
+export const isScript = (text: string) => text.split('\n').some((line) => !OTHER.test(line.trim()) && SPOKEN.test(bareLine(line)))
 
 /** Compares an assistant's answer with what the prompt asked for. */
 export function reviewScript(script: string, wishes: PromptWishes): Flaw[] {
@@ -59,7 +59,7 @@ export function reviewScript(script: string, wishes: PromptWishes): Flaw[] {
     const found = OTHER.test(line) ? undefined : SPOKEN.exec(line)
     return found ? [{ line, mood: found[2]?.trim(), text: found[3]! }] : []
   })
-  if (!dialogue.length) {
+  if (!dialogue.length || !spoken.length) {
     return [{ text: 'این جواب فیلم‌نامه نیست؛ هیچ خطی به شکل «نام: حرف» ندارد.', request: 'The answer is not in the script format. Every spoken line must be "Name (mood): text".' }]
   }
 

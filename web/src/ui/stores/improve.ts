@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
+import type { Project } from '@/application/project'
 import { improvable, samePerson, type Improvable } from '@/application/improveLines'
 import { VoiceGone } from '@/application/ports'
 import { dictionaryOf } from '@/application/dictionary'
@@ -76,32 +77,32 @@ export const useImprove = defineStore('improve', () => {
     ticked.value = next
   }
 
-  async function voiceFor(character: string): Promise<{ id: string; forget?: () => Promise<void> }> {
-    const person = samePerson(story.project, character)
+  async function voiceFor(character: string, project: Project): Promise<{ id: string; forget?: () => Promise<void> }> {
+    const person = samePerson(project, character)
     if (!person) throw new Error(`«${character}» صدای نمونه ندارد`)
     if ('hired' in person) return { id: person.hired }
     return { id: await sameVoice.copyOf(person.copyOf, undefined, (what) => (busy.value = what)), forget: () => sameVoice.forgetCopy(person.copyOf) }
   }
 
-  async function make(segment: Segment): Promise<Take> {
-    const voice = await voiceFor(segment.speaker)
+  async function make(segment: Segment, project: Project): Promise<Take> {
+    const voice = await voiceFor(segment.speaker, project)
     busy.value = `ElevenLabs دارد جملهٔ ${segment.speaker} را می‌گوید`
-    const act = (id: string) => paidTake(settings.elevenLabsKey, () => pronunciation.own, story.project, segment, id)
+    const act = (id: string) => paidTake(settings.elevenLabsKey, () => pronunciation.own, project, segment, id)
     return act(voice.id).catch(async (problem: unknown) => {
       // A copy that was removed from the account is made again; a voice that was chosen is not replaced without asking.
       if (!(problem instanceof VoiceGone) || !voice.forget) throw problem
       await voice.forget()
-      return act((await voiceFor(segment.speaker)).id)
+      return act((await voiceFor(segment.speaker, project)).id)
     })
   }
 
   /** Lines that follow each other, in one request. */
-  async function makeTalk(segments: readonly Segment[]): Promise<Take[]> {
+  async function makeTalk(segments: readonly Segment[], project: Project): Promise<Take[]> {
     const voices: Record<string, { id: string; forget?: () => Promise<void> }> = {}
     const gather = async () => {
-      for (const { speaker } of segments) voices[speaker] ??= await voiceFor(speaker)
+      for (const { speaker } of segments) voices[speaker] ??= await voiceFor(speaker, project)
       busy.value = `ElevenLabs دارد ${fa(segments.length)} جمله را پشت هم می‌گوید`
-      return paidTalk(settings.elevenLabsKey, () => pronunciation.own, story.project, segments, Object.fromEntries(Object.entries(voices).map(([name, { id }]) => [name, id])))
+      return paidTalk(settings.elevenLabsKey, () => pronunciation.own, project, segments, Object.fromEntries(Object.entries(voices).map(([name, { id }]) => [name, id])))
     }
     return gather().catch(async (problem: unknown) => {
       const copies = Object.entries(voices).filter(([, voice]) => voice.forget)
@@ -114,7 +115,7 @@ export const useImprove = defineStore('improve', () => {
   async function run() {
     if (busy.value || overBudget.value || !chosen.value.length) return
     error.value = ''
-    const { id } = story.project
+    const { project } = story
     const wanted = [...chosen.value]
     const pins: Record<string, number> = {}
     let spent = 0
@@ -125,13 +126,13 @@ export const useImprove = defineStore('improve', () => {
       for (const job of jobs) {
         const cost = costOf(job)
         // The dialog was closed, another story was opened, or the next request would pass the limit.
-        if (!open.value || story.project.id !== id || spent + cost > budget.value.credits) break
+        if (!open.value || story.project.id !== project.id || spent + cost > budget.value.credits) break
         const segments = job.map(({ segment }) => segment)
-        const takes = segments.length > 1 ? await makeTalk(segments) : [await make(segments[0]!)]
+        const takes = segments.length > 1 ? await makeTalk(segments, project) : [await make(segments[0]!, project)]
         spent += cost
         for (const [i, segment] of segments.entries()) {
           const take = takes[i]!
-          await story.setTakes(segment.id, [...(story.project.takes[segment.id] ?? []), take])
+          await story.addTake(segment.id, take, project)
           pins[segment.id] = take.seed
           done.value = [...done.value, { segment, take }]
           ticked.value.delete(segment.id)
@@ -141,7 +142,7 @@ export const useImprove = defineStore('improve', () => {
       error.value = problem instanceof Error ? problem.message : String(problem)
     } finally {
       // What was paid for is used, also when a later line failed.
-      if (Object.keys(pins).length && story.project.id === id) await story.pinAll(pins)
+      if (Object.keys(pins).length) await story.pinAll(pins, project)
       busy.value = ''
       void account.refresh()
     }

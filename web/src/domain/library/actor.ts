@@ -1,5 +1,6 @@
 import type { Gender } from '../casting/gender'
 import type { SampleSource } from '../casting/voiceSample'
+import { foldName } from '../text/persian'
 import type { Asset } from './asset'
 import { suits, type VoiceCard } from './voiceCard'
 
@@ -46,6 +47,6 @@ export function actorsOf(assets: readonly Asset[]): Actor[] {
 
 /** The kept characters that suit this one, the best first: the same name, then its role, then its gender. */
 export function suitable(actors: readonly Actor[], character: string, gender?: Gender): Actor[] {
-  const rank = ({ name, card }: Actor) => (name === character ? 3 : card ? suits(card, character, gender) : 0)
+  const rank = ({ name, card }: Actor) => (foldName(name) === foldName(character) ? 3 : card ? suits(card, character, gender) : 0)
   return actors.filter((actor) => rank(actor) > 0).toSorted((a, b) => rank(b) - rank(a))
 }

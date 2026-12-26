@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { VoicePreview } from '@/application/ports'
+import type { Project } from '@/application/project'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
 import { actorsOf, suitable, type Actor, type Role } from '@/domain/library/actor'
 import type { Asset } from '@/domain/library/asset'
@@ -32,8 +33,8 @@ export const useTroupe = defineStore('troupe', () => {
   })
 
   /** What ElevenLabs made is paid for, so every version goes into the library by itself. */
-  async function archive(sample: VoiceSample, spares: readonly VoiceSample[]) {
-    const voice = story.project.studioVoices[sample.character]
+  async function archive(sample: VoiceSample, spares: readonly VoiceSample[], made: Project = story.project) {
+    const voice = story.owner(made).studioVoices[sample.character]
     const role = voice && { id: voice.id, voice: { ...voice } }
     for (const spare of spares) await library.archive(spare.audio, assetOf(spare, sample.character, role && { ...role, spare: true }))
     await library.archive(sample.audio, assetOf(sample, sample.character, role))
@@ -43,10 +44,10 @@ export const useTroupe = defineStore('troupe', () => {
   }
 
   /** Clips that were made before the library kept them by itself. */
-  const secure = (character: string) =>
+  const secure = (character: string, made: Project = story.project) =>
     attempt(async () => {
-      for (const sample of story.project.samples) {
-        if (sample.character === character && sample.source === 'elevenlabs' && !library.assets.some(({ id }) => id === sample.id)) await archive(sample, [])
+      for (const sample of story.owner(made).samples) {
+        if (sample.character === character && sample.source === 'elevenlabs' && !library.assets.some(({ id }) => id === sample.id)) await archive(sample, [], made)
       }
     })
 
@@ -56,22 +57,26 @@ export const useTroupe = defineStore('troupe', () => {
   /** The character as it is in this story, under a name of the user's choice. */
   const keep = (character: string, name: string) =>
     attempt(async () => {
-      const voice = story.project.studioVoices[character]
+      const { credits, studioVoices: { [character]: voice } } = story.project
       const role = { id: voice?.id ?? crypto.randomUUID(), ...(voice && { voice: { ...voice } }) }
-      for (const sample of worth(character)) await library.keep(sample.audio, { ...assetOf(sample, name, role), credit: story.project.credits[sample.id] })
+      for (const sample of worth(character)) {
+        // The clip may be here already as someone else's: that character stays.
+        const taken = library.assets.some(({ id, actor }) => id === sample.id && actor && actor.name !== name)
+        await library.keep(sample.audio, { ...assetOf(taken ? { ...sample, id: crypto.randomUUID() } : sample, name, role), credit: credits[sample.id] })
+      }
     })
 
   /** Gives a character of this story the voice of a kept one, in all its moods. */
-  async function give(character: string, actor: Actor) {
-    const taken = new Set(story.project.samples.filter((sample) => sample.character !== character).map(({ id }) => id))
+  async function give(character: string, actor: Actor, made: Project = story.project) {
+    const taken = new Set(made.samples.filter((sample) => sample.character !== character).map(({ id }) => id))
     const clips = await Promise.all(
       actor.clips.map(async (clip) => ({
         sample: { id: taken.has(clip.id) ? crypto.randomUUID() : clip.id, character, mood: clip.mood!, source: clip.actor!.source, audio: await library.soundOf(clip) },
         credit: clip.credit,
       })),
     )
-    await secure(character)
-    await story.recast(character, clips, actor.voice)
+    await secure(character, made)
+    await story.recast(character, clips, actor.voice, made)
     await library.edit(actor.clips.map(({ id }) => id), () => ({ usedAt: Date.now() }))
   }
   const cast = (character: string, actor: Actor) => attempt(() => give(character, actor))
@@ -81,10 +86,12 @@ export const useTroupe = defineStore('troupe', () => {
   /** Whoever has no voice gets a kept character that suits it and that nobody else has yet, and else a ready voice of the program. */
   const castReady = () =>
     attempt(async () => {
+      const { project } = story
       for (const character of [...story.silentCharacters]) {
+        if (story.project.id !== project.id) return
         const taken = new Set(story.project.samples.map(({ id }) => id))
         const actor = suitableFor(character).find(({ name, clips }) => name === character || !clips.some(({ id }) => taken.has(id)))
-        if (actor) await give(character, actor)
+        if (actor) await give(character, actor, project)
       }
     }).then(async () => {
       // A problem with the library must not leave the story without voices.

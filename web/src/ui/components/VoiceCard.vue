@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { AudioLines, CircleCheck, Eraser, FileUp, LibraryBig, Mic, RefreshCw, Sparkles, Square, Trash2 } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { newSample } from '@/application/castVoices'
 import { GENDERS, type Gender } from '@/domain/casting/gender'
 import { readable } from '@/domain/casting/voiceBrief'
 import { isStranger, problemsOf, type SampleProblem, type SampleSource, type VoiceSample } from '@/domain/casting/voiceSample'
 import { MOOD_IDS, MOODS, type Mood } from '@/domain/story/mood'
 import { decode } from '@/infrastructure/audio/codec'
-import { Microphone } from '@/infrastructure/audio/microphone'
 import { fa } from '../digits'
+import { NO_MICROPHONE, useMicrophone } from '../microphone'
 import { useCasting } from '../stores/casting'
 import { useCleaner } from '../stores/cleaner'
 import { useSameVoice } from '../stores/sameVoice'
@@ -50,7 +50,12 @@ const clean = (sample: VoiceSample) =>
     keep: (sound) => story.addSample(newSample(props.character, sample.mood, sample.source, sound)),
   })
 
-const recording = ref<{ mood: Mood; microphone: Microphone }>()
+const { listening, ...microphone } = useMicrophone()
+const reading = ref<Mood>()
+/** The mood that is being recorded. */
+const recording = computed(() => (listening.value ? reading.value : undefined))
+// The card goes when another character is chosen, and its button to stop goes with it.
+onBeforeUnmount(microphone.drop)
 const problem = ref('')
 
 /** Moods the user opened a row for, besides those the story needs. */
@@ -79,21 +84,24 @@ async function guard(work: () => Promise<unknown>) {
   try {
     await work()
   } catch (error) {
-    problem.value = error instanceof DOMException && error.name === 'NotAllowedError' ? 'مرورگر اجازهٔ میکروفون نداد.' : error instanceof Error ? error.message : String(error)
+    problem.value = error instanceof DOMException && error.name === 'NotAllowedError' ? NO_MICROPHONE : error instanceof Error ? error.message : String(error)
   }
 }
 const record = (mood: Mood) =>
   guard(async () => {
-    if (recording.value) {
-      const { microphone, mood: recorded } = recording.value
-      recording.value = undefined
-      await story.addSample(newSample(props.character, recorded, 'recorded', await microphone.stop()))
-    } else recording.value = { mood, microphone: await Microphone.start() }
+    const [recorded, character, { project }] = [recording.value, props.character, story]
+    if (!recorded) {
+      reading.value = mood
+      return microphone.start()
+    }
+    const sound = await microphone.stop()
+    if (sound) await story.addSample(newSample(character, recorded, 'recorded', sound), undefined, project)
   })
 const upload = (mood: Mood, event: Event) =>
   guard(async () => {
     const file = (event.target as HTMLInputElement).files?.[0]
-    if (file) await story.addSample(newSample(props.character, mood, 'uploaded', await decode(await file.arrayBuffer())))
+    const [character, { project }] = [props.character, story]
+    if (file) await story.addSample(newSample(character, mood, 'uploaded', await decode(await file.arrayBuffer())), undefined, project)
   })
 const gender = computed(() => story.genderOf(props.character))
 const wrong = computed(() => story.wrongGender(props.character))
@@ -127,8 +135,8 @@ const fromLibrary = (mood: Mood) => menus.voiceFromLibrary(props.character, mood
           <p v-if="stranger" class="warn">صدایش با نمونهٔ «معمولی» زیاد فرق دارد و شاید کس دیگری به گوش برسد. هر دو را گوش بده؛ اگر فرق داشت، دوباره بسازش.</p>
           <p class="line">بخوان: «{{ readable(brief.script) }}»</p>
           <div class="actions">
-            <button type="button" :class="{ live: recording?.mood === mood }" :disabled="Boolean(recording) && recording?.mood !== mood" @click="record(mood)">
-              <component :is="recording?.mood === mood ? Square : Mic" :size="18" aria-hidden="true" />{{ recording?.mood === mood ? 'پایان ضبط' : 'ضبط کن' }}
+            <button type="button" :class="{ live: recording === mood }" :disabled="Boolean(recording) && recording !== mood" @click="record(mood)">
+              <component :is="recording === mood ? Square : Mic" :size="18" aria-hidden="true" />{{ recording === mood ? 'پایان ضبط' : 'ضبط کن' }}
             </button>
             <label class="button"><FileUp :size="18" aria-hidden="true" />فایل صدا<input type="file" accept="audio/*" @change="upload(mood, $event)" /></label>
             <button type="button" @click="fromLibrary(mood)"><LibraryBig :size="18" aria-hidden="true" />از کتابخانه</button>

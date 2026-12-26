@@ -4,10 +4,10 @@
  */
 import { conceptsIn } from '../library/soundWords'
 import { misreadWords, respell } from '../text/lexicon'
-import { letters } from '../text/persian'
+import { foldName, letters } from '../text/persian'
 import { plainText, type PerformerName } from './delivery'
 import { MOODS, moodFromSpeech, type Mood } from './mood'
-import { calmed, fold, pieces } from './scriptRepair'
+import { calmed, pieces } from './scriptRepair'
 import { LINE_RULES, reviewScript } from './scriptReview'
 import { DEFAULT_WISHES, type PromptWishes } from './promptWishes'
 import { charactersOf, isSpeech, NARRATOR, type Entry } from './story'
@@ -100,7 +100,7 @@ export function findFaults(entries: readonly Entry[], performer: PerformerName, 
     }
   }
 
-  const spellings = Map.groupBy(charactersOf(entries), fold)
+  const spellings = Map.groupBy(charactersOf(entries), foldName)
   for (const [first, ...others] of spellings.values()) {
     for (const other of others) found.push({ kind: 'speaker_name', severity: 'error', reason: `«${other}» and «${first}» are probably one character written two ways.`, fix: { op: 'rename', from: other!, to: first! } })
   }

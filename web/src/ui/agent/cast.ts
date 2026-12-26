@@ -162,7 +162,7 @@ export const castTools = {
     const same = useSameVoice()
     if (!useSettings().elevenLabsKey.trim()) throw new Refusal('There is no ElevenLabs key. Only the user can enter one, in the studio page under «صداها را می‌سازد».')
     const mood = wanted ? moodNamed(wanted) : undefined
-    const offers = () => ({ offers: (casting.previews[character] ?? []).map((_, i) => i), same_voice_offers: same.subject?.character === character ? same.offers.map((_, i) => i) : [] })
+    const offers = () => ({ offers: casting.offersOf(character).map((_, i) => i), same_voice_offers: same.subject?.character === character ? same.offers.map((_, i) => i) : [] })
     const finish = () => {
       const error = casting.error || same.error
       if (error) throw new Error(error)
@@ -180,7 +180,7 @@ export const castTools = {
         if (!casting.pending(character).length) throw new Refusal('Every mood of this character has its own clip already.')
         return paid(`clips of ${character}`, () => casting.recordPending(character))
       case 'choose': {
-        const offer = casting.previews[character]?.[choice]
+        const offer = casting.offersOf(character)[choice]
         if (!offer) throw new Refusal('There is no such offer; use design first.')
         await casting.choose(character, offer)
         return finish()
@@ -202,7 +202,7 @@ export const castTools = {
         return finish()
       }
       default: {
-        const sound = casting.previews[character]?.[choice]?.audio ?? (same.subject?.character === character ? same.offers[choice]?.audio : undefined)
+        const sound = casting.offersOf(character)[choice]?.audio ?? (same.subject?.character === character ? same.offers[choice]?.audio : undefined)
         if (!sound) throw new Refusal('There is no such offer to listen to.')
         return { file: await save(wav(sound), `${character} ${fa(choice + 1)}.wav`), note: 'Ask the user to listen.' }
       }

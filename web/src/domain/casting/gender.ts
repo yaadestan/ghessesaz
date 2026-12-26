@@ -1,3 +1,4 @@
+import { literal } from '../text/pattern'
 import { hertz } from '../audio/acoustics'
 import type { Samples } from '../audio/signal'
 import { NARRATOR } from '../story/story'
@@ -47,10 +48,9 @@ export function byDescription(description: string): Gender | undefined {
   return said && (said.woman ? 'woman' : 'man')
 }
 
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** How others call the character in the story: «مش صفر», «قمر خانم». */
 function byAddress(name: string, story: string): Gender | undefined {
-  const called = new RegExp(`(?<!\\p{L})(?:(?<title>آقا|آقای|مش|مشدی|مشتی|کربلایی|عمو|دایی|بابا|خان\\s?داداش)\\s|(?<lady>خانم|خانوم|ننه|خاله|عمه|بی‌?بی)\\s)?${escaped(name)}(?:[\\s\\u200c](?:(?<lord>خان|آقا)|(?<madam>خانم|خانوم|خاتون|بانو)))?(?!\\p{L})`, 'gu')
+  const called = new RegExp(`(?<!\\p{L})(?:(?<title>آقا|آقای|مش|مشدی|مشتی|کربلایی|عمو|دایی|بابا|خان\\s?داداش)\\s|(?<lady>خانم|خانوم|ننه|خاله|عمه|بی‌?بی)\\s)?${literal(name)}(?:[\\s\\u200c](?:(?<lord>خان|آقا)|(?<madam>خانم|خانوم|خاتون|بانو)))?(?!\\p{L})`, 'gu')
   for (const { groups } of story.matchAll(called)) {
     if (groups?.madam || groups?.lady) return 'woman'
     if (groups?.title || groups?.lord) return 'man'

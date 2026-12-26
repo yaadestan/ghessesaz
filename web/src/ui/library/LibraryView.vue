@@ -5,7 +5,7 @@ import { KIND_IDS, KINDS, type Asset, type Kind } from '@/domain/library/asset'
 import { searchAssets, tagsOf, type Order } from '@/domain/library/search'
 import type { Placed } from '@/domain/library/voiceFolder'
 import { MOODS } from '@/domain/story/mood'
-import { Microphone } from '@/infrastructure/audio/microphone'
+import { NO_MICROPHONE, useMicrophone } from '../microphone'
 import { chosenFiles, droppedFiles } from '@/infrastructure/storage/droppedFiles'
 import { askText } from '../ask'
 import PlayButton from '../components/PlayButton.vue'
@@ -91,7 +91,7 @@ function press(event: KeyboardEvent, asset: Asset) {
 
 // New sounds
 const over = ref(false)
-const microphone = ref<Microphone>()
+const { listening, ...microphone } = useMicrophone()
 async function bring(files: readonly Placed<File>[]) {
   const added = await library.bring(files, library.wish?.kind)
   if (added?.length) show(added)
@@ -126,14 +126,14 @@ const openFolder = () => library.attempt('باز کردن پوشه', () => voice
 const readFolder = () => settings.engineFound && !library.busy && library.refreshFolder()
 async function record() {
   try {
-    if (!microphone.value) return void (microphone.value = await Microphone.start())
-    const recording = await microphone.value.stop()
-    microphone.value = undefined
+    if (!listening.value) return void (await microphone.start())
+    const recording = await microphone.stop()
+    if (!recording) return
     const name = await askText('نام این صدا', 'نگه دار', 'ضبط من')
     if (name) show([await library.keep(recording, { name, kind: library.wish?.kind ?? kind.value ?? 'voice' })])
   } catch {
-    microphone.value = undefined
-    library.error = 'مرورگر اجازهٔ میکروفون نداد.'
+    microphone.drop()
+    library.error = NO_MICROPHONE
   }
 }
 const backup = async () => download(await library.save(), 'کتابخانهٔ صدا.ghessesaz')
@@ -155,7 +155,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   stop()
   removeEventListener('focus', readFolder)
-  void microphone.value?.stop()
+  microphone.drop()
 })
 </script>
 
@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
         <label class="button"><FileUp :size="18" aria-hidden="true" />فایل صدا<input type="file" accept="audio/*" multiple @change="chooseFiles" /></label>
         <label class="button" title="برای هر صدا یک پوشه و برای هر لحن یک فایل: سارا/خوشحال.mp3"><FolderUp :size="18" aria-hidden="true" />آوردن پوشه<input type="file" webkitdirectory multiple @change="chooseFiles" /></label>
         <button v-if="settings.engineFound" type="button" title="هر صدایی در این پوشه بگذاری، خودش به کتابخانه می‌آید" @click="openFolder"><FolderOpen :size="18" aria-hidden="true" />پوشهٔ صداهای من</button>
-        <button type="button" :class="{ live: microphone }" @click="record"><component :is="microphone ? Square : Mic" :size="18" aria-hidden="true" />{{ microphone ? 'پایان ضبط' : 'ضبط' }}</button>
+        <button type="button" :class="{ live: listening }" @click="record"><component :is="listening ? Square : Mic" :size="18" aria-hidden="true" />{{ listening ? 'پایان ضبط' : 'ضبط' }}</button>
         <template v-if="!library.wish">
           <button type="button" class="bare" @click="backup"><Download :size="18" aria-hidden="true" />پشتیبان</button>
           <label class="button bare"><Archive :size="18" aria-hidden="true" />آوردن پشتیبان<input type="file" accept=".ghessesaz" @change="restore" /></label>

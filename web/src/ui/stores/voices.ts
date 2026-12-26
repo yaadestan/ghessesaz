@@ -62,10 +62,11 @@ export const useVoices = defineStore('voices', () => {
     if (!name || busy.value) return
     error.value = ''
     busy.value = 'گذاشتن صدا'
+    const { project } = story
     try {
       const id = await voiceShelf(settings.elevenLabsKey).add(voice, `ghessesaz ${voice.name}`.slice(0, 100))
-      story.project.studioVoices[name] = { id, name: voice.name, description: voice.about }
-      await story.change({ samples: story.project.samples.filter((sample) => sample.character !== name || ['recorded', 'uploaded'].includes(sample.source)) })
+      await story.setStudioVoice(name, { id, name: voice.name, description: voice.about }, project)
+      await story.changeOf(project, ({ samples }) => ({ samples: samples.filter((sample) => sample.character !== name || ['recorded', 'uploaded'].includes(sample.source)) }))
       character.value = ''
     } catch (problem) {
       error.value = problem instanceof Error ? problem.message : String(problem)

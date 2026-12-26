@@ -1,5 +1,5 @@
 import type { Samples } from '@/domain/audio/signal'
-import type { Score } from '@/domain/production/timeline'
+import { SCORES, type Score } from '@/domain/production/timeline'
 import type { Ambience, Cue } from '@/domain/story/story'
 import type { SoundGenerator, SoundRequest } from './ports'
 import type { Project } from './project'
@@ -16,7 +16,6 @@ export interface SoundJob {
 }
 
 const BACKGROUND_SECONDS = 20 // it is repeated for as long as the scene lasts
-const SCORES: readonly Score[] = ['intro', 'music', 'outro']
 
 export const jobOf = (entry: Sounding): SoundJob => ({
   id: entry.id,

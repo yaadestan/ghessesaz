@@ -7,7 +7,7 @@ import { changerCost, LONGEST_CHANGE } from '@/domain/production/improve'
 import type { Segment } from '@/domain/production/segment'
 import { isSound, type Take } from '@/domain/production/take'
 import { decode } from '@/infrastructure/audio/codec'
-import { Microphone } from '@/infrastructure/audio/microphone'
+import { NO_MICROPHONE, useMicrophone } from '../microphone'
 import { changedTake, recognizer } from '../services'
 import { useAccount } from './account'
 import { useImprove } from './improve'
@@ -30,8 +30,7 @@ export const useChanger = defineStore('changer', () => {
   const busy = ref('')
   const error = ref('')
   const made = shallowRef<Take[]>([])
-  let microphone: Microphone | undefined
-  const listening = ref(false)
+  const microphone = useMicrophone()
 
   const cost = computed(() => (recording.value ? changerCost(seconds(recording.value)) : 0))
   /** The voice that the line would get: a kept one, a copy of a clip, or none yet. */
@@ -60,25 +59,14 @@ export const useChanger = defineStore('changer', () => {
     error.value = ''
   }
 
-  async function stopListening() {
-    const open = microphone
-    microphone = undefined
-    listening.value = false
-    return open?.stop()
-  }
   async function record() {
     try {
-      if (microphone) {
-        const sound = await stopListening()
-        if (sound) take(sound)
-      } else {
-        microphone = await Microphone.start()
-        listening.value = true
-      }
+      if (!microphone.listening.value) return void (await microphone.start())
+      const sound = await microphone.stop()
+      if (sound) take(sound)
     } catch {
-      microphone = undefined
-      listening.value = false
-      error.value = 'به میکروفون دسترسی ندارم. در نوار آدرس مرورگر اجازه‌اش را بده.'
+      microphone.drop()
+      error.value = NO_MICROPHONE
     }
   }
   async function bring(file: File) {
@@ -93,23 +81,22 @@ export const useChanger = defineStore('changer', () => {
     const [now, said] = [segment.value, recording.value]
     if (!now || !said || !voice.value || busy.value) return
     error.value = ''
-    const { id } = story.project
+    const { project } = story
     try {
       busy.value = 'آماده کردن تشخیص گفتار'
       await recognizer().prepare((_, size) => (busy.value = `آماده‌کردن تشخیص گفتار: ${size}`))
       const make = async () => {
-        const character = story.project.performer === 'pokka' ? await improve.voiceFor(now.speaker) : { id: story.project.studioVoices[now.speaker]!.id, forget: undefined }
+        const character = project.performer === 'pokka' ? await improve.voiceFor(now.speaker, project) : { id: project.studioVoices[now.speaker]!.id, forget: undefined }
         busy.value = 'ElevenLabs دارد صدا را عوض می‌کند'
-        return changedTake(settings.elevenLabsKey, story.project, now, character.id, said, clean.value).catch(async (problem: unknown) => {
+        return changedTake(settings.elevenLabsKey, project, now, character.id, said, clean.value).catch(async (problem: unknown) => {
           if (!(problem instanceof VoiceGone) || !character.forget) throw problem
           await character.forget()
-          return changedTake(settings.elevenLabsKey, story.project, now, (await improve.voiceFor(now.speaker)).id, said, clean.value)
+          return changedTake(settings.elevenLabsKey, project, now, (await improve.voiceFor(now.speaker, project)).id, said, clean.value)
         })
       }
       const fresh = await make()
-      if (story.project.id !== id) return
-      await story.setTakes(now.id, [...(story.project.takes[now.id] ?? []), fresh])
-      await story.pin(now.id, fresh.seed)
+      await story.addTake(now.id, fresh, project)
+      await story.pin(now.id, fresh.seed, project)
       made.value = [...made.value, fresh]
     } catch (problem) {
       error.value = problem instanceof Error ? problem.message : String(problem)
@@ -119,10 +106,10 @@ export const useChanger = defineStore('changer', () => {
     }
   }
 
-  async function close() {
+  function close() {
     subject.value = ''
-    await stopListening()
+    microphone.drop()
   }
 
-  return { subject, segment, recording, clean, busy, error, made, listening, cost, voice, copied, show, record, bring, run, close, isSound }
+  return { subject, segment, recording, clean, busy, error, made, listening: microphone.listening, cost, voice, copied, show, record, bring, run, close, isSound }
 })

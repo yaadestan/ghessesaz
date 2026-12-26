@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { recordingOf } from '@/application/castVoices'
 import { VoiceGone } from '@/application/ports'
+import type { Project } from '@/application/project'
 import { sampleFor } from '@/domain/casting/casting'
 import { directed, readable } from '@/domain/casting/voiceBrief'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
@@ -24,7 +25,7 @@ export const useSameVoice = defineStore('sameVoice', () => {
   const troupe = useTroupe()
   const pronunciation = usePronunciation()
   /** What the dialog is about; nothing while it is closed. */
-  const subject = shallowRef<{ character: string; mood: Mood }>()
+  const subject = shallowRef<{ character: string; mood: Mood; made: Project }>()
   const busy = ref('')
   const error = ref('')
   const offers = shallowRef<VoiceSample[]>([])
@@ -38,7 +39,7 @@ export const useSameVoice = defineStore('sameVoice', () => {
 
   function open(character: string, mood: Mood) {
     if (busy.value) return
-    subject.value = { character, mood }
+    subject.value = { character, mood, made: story.project }
     offers.value = []
     error.value = ''
   }
@@ -76,7 +77,7 @@ export const useSameVoice = defineStore('sameVoice', () => {
         return act()
       })
       if (subject.value === wanted) offers.value = [...offers.value, offer]
-      await troupe.archive(offer, spares)
+      await troupe.archive(offer, spares, wanted.made)
     } catch (problem) {
       error.value = problem instanceof Error ? problem.message : String(problem)
     } finally {
@@ -85,8 +86,9 @@ export const useSameVoice = defineStore('sameVoice', () => {
   }
 
   async function accept(offer: VoiceSample) {
-    await troupe.secure(offer.character)
-    await story.addSample(offer)
+    const made = subject.value?.made ?? story.project
+    await troupe.secure(offer.character, made)
+    await story.addSample(offer, undefined, made)
     subject.value = undefined
   }
 

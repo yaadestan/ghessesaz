@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { pitchTrack } from '@/domain/audio/acoustics'
 import { median, RATE, seconds, type Samples } from '@/domain/audio/signal'
-import { paced } from '@/domain/audio/tempo'
+import { stretch } from '@/domain/audio/tempo'
 
+const paced = (...given: Parameters<typeof stretch>) => stretch(...given).sound
 const tone = (length: number, hertz = 200): Samples => new Float32Array(length * RATE).map((_, i) => 0.4 * Math.sin((2 * Math.PI * hertz * i) / RATE))
 /** A sentence of three vowels between short silences. */
 const sentence = (): Samples => {

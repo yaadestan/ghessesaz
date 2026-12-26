@@ -94,6 +94,7 @@ onMounted(async () => {
       <a class="button bare" href="https://github.com/yaadestan/ghessesaz"><CodeXml :size="18" aria-hidden="true" />کد برنامه در GitHub</a>
     </footer>
   </div>
+  <div v-if="story.problem" class="trouble warn" role="alert"><p>{{ story.problem }}</p><button type="button" @click="story.project.entries.length ? story.save() : story.openLatest()">دوباره امتحان کن</button></div>
   <NewsDialog v-if="arrived && page === 'home'" @all="show('changes')" />
   <AskDialog />
   <CleanDialog />
@@ -109,6 +110,7 @@ header { border-block-end: 1px solid var(--line); position: sticky; inset-block-
 nav { display: flex; flex: 1; }
 [aria-current] { color: var(--accent); font-weight: 800; }
 main { flex: 1; }
+.trouble { position: fixed; inset-inline: var(--gutter); inset-block-end: 1rem; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; max-inline-size: 48rem; margin-inline: auto; padding: 0.75rem 1rem; border: 2px solid currentColor; border-radius: 0.75rem; background: var(--surface); box-shadow: var(--lifted); }
 footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 2rem; padding: 1rem var(--gutter); border-block-start: 1px solid var(--line); font-size: 0.875rem; }
 @media (max-width: 40rem) { nav span { display: none; } header { gap: 0.25rem; } nav { justify-content: end; } }
 @media (max-width: 26rem) { header .back span, .brand svg, nav button:first-child { display: none; } .brand { font-size: 1.4rem; } header { gap: 0; } header :deep(button:not(.brand)) { min-inline-size: 2.4rem; padding-inline: 0.3rem; } }
