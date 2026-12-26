@@ -13,3 +13,4 @@ CLAUDE.md
 .claude/
 engine/build/
 engine/dist/
+/voices/
