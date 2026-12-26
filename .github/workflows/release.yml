@@ -16,6 +16,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     # What fails for another system must not keep the Windows installer from being published.
     continue-on-error: ${{ matrix.name != 'windows' }}
+    # Signing by SignPath Foundation, see docs/code-signing.md: for releases, once the variable and the secret are set.
+    env:
+      SIGN: ${{ matrix.name == 'windows' && startsWith(github.ref, 'refs/tags/') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v5
@@ -27,8 +30,8 @@ jobs:
       - name: Inno Setup with the Persian messages of this version
         if: matrix.name == 'windows'
         run: choco upgrade innosetup --yes --no-progress
-      - name: Pack; on Windows also the installer that carries the models
-        run: uv run --locked --group package python package.py --offline
+      - name: Pack the program
+        run: uv run --locked --group package python package.py program
         working-directory: engine
       - name: Start it once
         working-directory: engine/dist
@@ -37,6 +40,55 @@ jobs:
           curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:7870/api/status
           curl --fail --silent --output /dev/null http://127.0.0.1:7870/
           kill $!
+      - name: Hand over the program for signing
+        if: env.SIGN == 'true'
+        id: program
+        uses: actions/upload-artifact@v4
+        with: { name: unsigned-program, path: engine/dist/ghessesaz/ghessesaz.exe, if-no-files-found: error, retention-days: 5 }
+      - name: Sign the program; waits until the release is approved at SignPath
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ghessesaz
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: program
+          github-artifact-id: ${{ steps.program.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: engine/dist/ghessesaz
+      - name: Make the installers, with and without the models
+        if: matrix.name == 'windows'
+        run: uv run --locked --group package python package.py installers --offline
+        working-directory: engine
+      - name: Hand over the installers for signing
+        if: env.SIGN == 'true'
+        id: installers
+        uses: actions/upload-artifact@v4
+        with: { name: unsigned-installers, path: "engine/dist/ghessesaz-windows-setup*.exe", if-no-files-found: error, retention-days: 5 }
+      - name: Sign the installers; waits for an approval too
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ghessesaz
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installers
+          github-artifact-id: ${{ steps.installers.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          download-signed-artifact-timeout-in-seconds: 1800
+          output-artifact-directory: engine/dist
+      - name: Check the signatures
+        if: env.SIGN == 'true'
+        shell: pwsh
+        working-directory: engine/dist
+        run: |
+          foreach ($file in @("ghessesaz/ghessesaz.exe", "ghessesaz-windows-setup.exe", "ghessesaz-windows-setup-offline.exe")) {
+            $signature = Get-AuthenticodeSignature $file
+            "$file $($signature.Status) $($signature.SignerCertificate.Subject)"
+            if ($signature.Status -ne "Valid") { exit 1 }
+          }
       - name: Tell voices apart with the models that the installer carries
         if: matrix.name == 'windows'
         working-directory: engine
@@ -66,7 +118,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
-        with: { merge-multiple: true, path: files }
+        with: { pattern: "ghessesaz-*", merge-multiple: true, path: files }
       - name: Publish nothing without the Windows installers
         run: test -f files/ghessesaz-windows-setup.exe && test -f files/ghessesaz-windows-setup-offline.exe
       - name: Add the source of the GPL program in the offline installer, and checksums

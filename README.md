@@ -176,7 +176,7 @@
 Get-FileHash .\ghessesaz-windows-setup-offline.exe
 ```
 
-آنتی‌ویروس و محافظت ویندوز را خاموش نکن.
+آنتی‌ویروس و محافظت ویندوز را خاموش نکن. برای امضای رایگان فایل‌ها آماده شده‌ایم: [Code signing policy](docs/code-signing.md).
 
 **به‌روز کردن:** فایل نصب تازه را اجرا کن. برنامهٔ باز را خودش می‌بندد و قصه‌ها، تنظیم‌ها و مدل‌ها می‌مانند.
 
@@ -229,7 +229,7 @@ Claude Code، Claude Desktop، Cursor، Codex و دستیارهای دیگر م�
 
 ## برای توسعه‌دهنده‌ها
 
-[ساخت صدای شخصیت‌ها](docs/make-voices.md)، [معماری](docs/architecture.md)، [تصمیم‌ها و دلیلشان](docs/decisions.md)، [آنچه از شنیدن یاد گرفتیم](docs/knowledge) و [راهنمای کار روی کد](AGENTS.md).
+[ساخت صدای شخصیت‌ها](docs/make-voices.md)، [Code signing policy](docs/code-signing.md)، [معماری](docs/architecture.md)، [تصمیم‌ها و دلیلشان](docs/decisions.md)، [آنچه از شنیدن یاد گرفتیم](docs/knowledge) و [راهنمای کار روی کد](AGENTS.md).
 
 ساختهٔ سجاد ثروت‌جو
 

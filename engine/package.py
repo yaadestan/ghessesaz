@@ -2,6 +2,7 @@
 
 On Windows it also makes the installer, when Inno Setup 6 is there: on the PATH, in its usual folder, or as ISCC.
 With --offline a second installer carries the models too: copied from the folder of the engine, or downloaded.
+"program" or "installers" as an argument does only that half, so that the program can be signed in between.
 """
 
 import os
@@ -19,6 +20,31 @@ HERE = Path(__file__).resolve().parent
 PAGE = Path(os.environ.get("GHESSESAZ_PAGE") or HERE.parent / "web" / "dist")
 INSTALLER = HERE / "installer"
 STAGED_MODELS = HERE / "build" / "models"
+VERSION = tomllib.loads((HERE / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+
+
+def details() -> Path:
+    """What Windows shows about ghessesaz.exe. The installers say the same; signing requires it."""
+    texts = {
+        "ProductName": "Ghessesaz",
+        "ProductVersion": VERSION,
+        "FileDescription": "Ghessesaz",
+        "FileVersion": VERSION,
+        "CompanyName": "Sajjad Servatjoo",
+        "LegalCopyright": "Sajjad Servatjoo, Apache-2.0",
+        "OriginalFilename": "ghessesaz.exe",
+    }
+    numbers = (*map(int, VERSION.split(".")), 0)
+    strings = ", ".join(f"StringStruct({name!r}, {text!r})" for name, text in texts.items())
+    file = HERE / "build" / "details.txt"
+    file.parent.mkdir(exist_ok=True)
+    file.write_text(
+        f"VSVersionInfo(ffi=FixedFileInfo(filevers={numbers}, prodvers={numbers}), kids=["
+        f"StringFileInfo([StringTable('040904B0', [{strings}])]), "
+        "VarFileInfo([VarStruct('Translation', [1033, 1200])])])",
+        encoding="utf-8",
+    )
+    return file
 
 
 def pack() -> None:
@@ -36,7 +62,7 @@ def pack() -> None:
             f"--workpath={HERE / 'build'}",
             f"--specpath={HERE / 'build'}",
             # On Windows the program has an icon beside the clock instead of a console; see ghessesaz_engine/desktop.py.
-            *(["--noconsole"] if sys.platform == "win32" else []),
+            *(["--noconsole", f"--version-file={details()}"] if sys.platform == "win32" else []),
         ]
     )
     # The C library of onnxruntime, 20 MB that Python does not use: its module has all of it built in.
@@ -66,16 +92,16 @@ def inno_setup() -> str | None:
 
 
 def make_installer(compiler: str, models: Path | None = None) -> None:
-    version = tomllib.loads((HERE / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     extra = [f"/DModels={models}"] if models else []
-    subprocess.run([compiler, "/Q", f"/DVersion={version}", *extra, str(INSTALLER / "ghessesaz.iss")], check=True)
+    subprocess.run([compiler, "/Q", f"/DVersion={VERSION}", *extra, str(INSTALLER / "ghessesaz.iss")], check=True)
 
 
 if __name__ == "__main__":
     if not (PAGE / "index.html").exists():
         raise SystemExit("Build the page first: npm run build in web")
-    pack()
-    if sys.platform == "win32":
+    if "installers" not in sys.argv:
+        pack()
+    if sys.platform == "win32" and "program" not in sys.argv:
         if compiler := inno_setup():
             make_installer(compiler)
             if "--offline" in sys.argv:

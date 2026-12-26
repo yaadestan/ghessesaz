@@ -13,6 +13,10 @@ AppPublisher=Sajjad Servatjoo
 AppPublisherURL=https://github.com/yaadestan/ghessesaz
 AppSupportURL=https://github.com/yaadestan/ghessesaz/issues
 VersionInfoVersion={#Version}
+; The same as in ghessesaz.exe (package.py); signing requires it.
+VersionInfoProductName=Ghessesaz
+VersionInfoProductVersion={#Version}
+VersionInfoProductTextVersion={#Version}
 DefaultDirName={autopf}\Ghessesaz
 DefaultGroupName={cm:Name}
 DisableProgramGroupPage=yes
