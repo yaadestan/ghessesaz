@@ -1,11 +1,14 @@
 import 'fake-indexeddb/auto'
+import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { briefFor } from '@/domain/casting/voiceBrief'
 import { actorsOf, suitable } from '@/domain/library/actor'
 import { creditLine, guessKind, guessTags, isFree, tidyTags, type Asset } from '@/domain/library/asset'
 import { searchAssets, tagsOf } from '@/domain/library/search'
 import { inEnglish } from '@/domain/library/soundWords'
-import { isCardFile, readCard } from '@/domain/library/voiceCard'
+import { isCardFile, readCard, writeCard } from '@/domain/library/voiceCard'
 import { voicesIn } from '@/domain/library/voiceFolder'
+import { MOOD_IDS, MOODS } from '@/domain/story/mood'
 
 const asset = (name: string, by: Partial<Asset> = {}): Asset => ({ id: name, kind: 'effect', name, tags: [], seconds: 2, favourite: false, addedAt: 0, ...by })
 const all = [
@@ -87,6 +90,7 @@ it('a card tells who a voice is and whom it suits', () => {
   expect(isCardFile('صداها/زن/سارا/کارت.txt') && !isCardFile('کارت/سارا.txt')).toBe(true)
   const card = readCard('\uFEFFجنسیت: زن\r\nسن: جوان\nنقش‌ها: زن، دختر\nسازنده: کسی\nبی‌معنی')
   expect(card).toEqual({ gender: 'woman', age: 'جوان', roles: ['زن', 'دختر'] })
+  expect(readCard(writeCard({ name: 'سارا', ...card }))).toEqual({ name: 'سارا', ...card })
   expect(readCard('جنسیت: نامشخص').gender).toBeUndefined()
   const actor = (name: string, text: string) => ({ id: name, name, clips: [], at: 0, card: readCard(text) })
   const all = [actor('ترانه', 'جنسیت: زن\nنقش‌ها: زن، دختر'), actor('موش', 'جنسیت: زن\nنقش‌ها: موش، سنجاب'), actor('آرش', 'جنسیت: مرد\nنقش‌ها: مرد'), actor('خرس', 'جنسیت: مرد\nنقش‌ها: خرس')]
@@ -96,4 +100,10 @@ it('a card tells who a voice is and whom it suits', () => {
   expect(names('سنجاب کوچولو')).toEqual(['موش'])
   expect(names('خرس مهربون', 'man')).toEqual(['خرس', 'آرش'])
   expect(names('کسی')).toEqual([])
+})
+
+it('the document about making voices has the lines of the program', () => {
+  const guide = readFileSync('../docs/make-voices.md', 'utf8')
+  for (const mood of MOOD_IDS) expect(guide).toContain(`| ${MOODS[mood]} | ${briefFor('سارا', mood).script} |`)
+  expect(guide).toContain(briefFor('پدربزرگ', 'neutral').description)
 })

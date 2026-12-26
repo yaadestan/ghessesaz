@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft } from '@lucide/vue'
 import DownloadApp from './components/DownloadApp.vue'
+import VoiceMakingGuide from './components/VoiceMakingGuide.vue'
 import { useSettings } from './stores/settings'
 
 const emit = defineEmits<{ start: [] }>()
@@ -54,6 +55,8 @@ const settings = useSettings()
 
     <h2>یک صدا با چند حس</h2>
     <p>Pokka حس را از نمونه می‌گیرد. اگر نقشی فقط نمونهٔ معمولی دارد، در کارت صدایش «از همین صدا بساز» را بزن تا ElevenLabs با کلید خودت همان صدا را هیجان‌زده یا غمگین بخواند. بقیهٔ کار با Pokka است.</p>
+
+    <VoiceMakingGuide />
 
     <h2>آهنگ، افکت و زمینه</h2>
     <p>در «صداها» چند صدای آماده هست و هر فایلی را می‌توانی با تگ نگه داری. برگهٔ «اینترنت» در مجموعه‌های آزاد می‌گردد و نام سازنده را برای خروجی نگه می‌دارد. برگهٔ «بساز» آهنگ و افکت ساده را رایگان در همین دستگاه می‌سازد، یا با کلید تو از ElevenLabs می‌گیرد. در استودیو برای شروع، زیر صدا و پایان قصه آهنگ جدا بگذار.</p>

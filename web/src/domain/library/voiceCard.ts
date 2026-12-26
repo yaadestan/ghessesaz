@@ -35,6 +35,12 @@ export function readCard(text: string): VoiceCard {
   return card
 }
 
+/** A card as text, that `readCard` understands. */
+export const writeCard = ({ name, gender, age, roles, about }: VoiceCard) =>
+  Object.entries({ نام: name, جنسیت: gender && GENDERS[gender], سن: age, 'نقش‌ها': roles?.join('، '), توضیح: about })
+    .flatMap(([field, value]) => (value ? [`${field}: ${value}`] : []))
+    .join('\n')
+
 /** The card in one line: «زن، میان‌سال». */
 export const cardLine = ({ gender, age }: VoiceCard) => [gender && GENDERS[gender], age].filter(Boolean).join('، ')
 
