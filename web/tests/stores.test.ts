@@ -168,6 +168,41 @@ describe('writing down', () => {
   })
 })
 
+describe('a story of an earlier version', () => {
+  const noisy = () => Float32Array.from(tone(180), (value, i) => (i % RATE < RATE / 2 ? 0 : value) + 0.006 * Math.sin(i * i))
+  async function earlier(made: boolean) {
+    const story = useStory()
+    const id = await write('راوی: الف است.')
+    await story.addSample({ ...clip('old', 'راوی', 'bundled'), audio: noisy() })
+    if (made) await story.setTakes(story.segments[0]!.id, [{ seed: 1, voiceId: 'x', audio: tone(150), heard: '' } as unknown as Take])
+    story.project.readyVoices = undefined
+    await story.save()
+    await write('راوی: ب است.')
+    await story.open(id)
+    return story
+  }
+  const voice = () => useStory().project.samples[0]!.id
+
+  it('gets the cleaner ready voices when nothing is made yet', async () => {
+    const story = await earlier(false)
+    expect([voice() === 'old', story.fresherVoices]).toEqual([false, []])
+  })
+  it('keeps the voices of what is made until the user wants the new ones', async () => {
+    const story = await earlier(true)
+    expect([voice(), story.fresherVoices]).toEqual(['old', ['راوی']])
+    await story.renewReadyVoices(true)
+    expect([voice() === 'old', story.fresherVoices]).toEqual([false, []])
+  })
+  it('does not ask twice', async () => {
+    const story = await earlier(true)
+    const { id } = story.project
+    await story.keepVoices()
+    await write('راوی: ب است.')
+    await story.open(id)
+    expect([voice(), story.fresherVoices]).toEqual(['old', []])
+  })
+})
+
 describe('changing the script', () => {
   const take = (seed: number, voiceId: string) => ({ seed, voiceId, audio: tone(150), heard: '' }) as unknown as Take
 

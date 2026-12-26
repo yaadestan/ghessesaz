@@ -73,6 +73,8 @@ export const useStory = defineStore('story', () => {
   const saving = ref(false)
   /** Why the last changes are not written down; nothing when they are. */
   const problem = ref('')
+  /** Characters of an earlier version's story for whom the program has a cleaner ready voice now. */
+  const fresherVoices = ref<string[]>([])
   let writing: Promise<void> | undefined
   let unsaved = false
   /** Takes that are not written down yet, by story and segment. */
@@ -184,6 +186,7 @@ export const useStory = defineStore('story', () => {
     project.value = next
     living.set(next.id, new WeakRef(toRaw(next)))
     past.value = future.value = []
+    fresherVoices.value = []
     return true
   }
 
@@ -379,17 +382,30 @@ export const useStory = defineStore('story', () => {
   /**
    * The first ready voices had a noise that the speech model copies into every line. Stories that still have them get the clean ones, once.
    * Somebody may already have the voice that the narrator got since then: they get another one.
+   * What is already made would have to be made again, so the user is asked first: see `fresherVoices`.
    */
-  async function renewReadyVoices() {
-    const { id, samples, readyVoices } = project.value
+  async function renewReadyVoices(agreed = false) {
+    const { id, samples, readyVoices, takes } = project.value
     if (readyVoices === READY_VOICES) return
     const ready = samples.filter(({ source, mood }) => source === 'bundled' && mood === 'neutral')
     const narrated = ready.some(({ character }) => character === NARRATOR) ? cutReference(await stockClip('narrator')) : undefined
     const old = ready.filter(({ character, audio }) => isNoisyReadyVoice(audio) || (character !== NARRATOR && narrated && sameSound(audio, narrated)))
+    if (old.length && !agreed && Object.values(takes).some(({ length }) => length)) {
+      if (project.value.id === id) fresherVoices.value = old.map(({ character }) => character)
+      return
+    }
     const fresh = await Promise.all(old.map(({ character }) => stockSample(character, readyVoiceFor(character))))
     if (project.value.id !== id) return
     project.value.readyVoices = READY_VOICES
+    fresherVoices.value = []
     if (fresh.length) await change({ samples: fresh.reduce(withSample, project.value.samples) })
+  }
+
+  /** The story stays as it sounds. */
+  function keepVoices() {
+    project.value.readyVoices = READY_VOICES
+    fresherVoices.value = []
+    return save()
   }
 
   /** Another voice for a character, in all its moods at once. */
@@ -484,12 +500,12 @@ export const useStory = defineStore('story', () => {
   const briefOf = (character: string, mood: Mood) => briefFor(character, mood, project.value.notes.voices[character], genderOf(character))
 
   return {
-    project, shelf, saving, problem, characters, segments, guesses, misread, silentCharacters, chosen,
+    project, shelf, saving, problem, fresherVoices, characters, segments, guesses, misread, silentCharacters, chosen,
     canUndo: computed(() => past.value.length > 0),
     canRedo: computed(() => future.value.length > 0),
     undo: () => travel(past, future),
     redo: () => travel(future, past),
     change, changeOf, owner, asOne, stockSample, save, open, openLatest, refresh, restore, remove, retitle, analyse, begin, insert, split, carve, pauseAt, duplicate, editEntry, sayHere, removeEntry, moveEntry, shiftEntry, rename, fixMisread, replaceWords, trustGuesses,
-    genderOf, wrongGender, castReady, setGender, addSample, recast, castWithStockVoices, removeSample, setCueSound, setMusic, forgetMusicNotes, setTakes, addTake, setStudioVoice, setSettled, addOwnTake, pin, pinAll, dropTake, dropTakes, reject, setMood, heard, wish, performBy, moodsUsed, briefOf,
+    genderOf, wrongGender, castReady, setGender, addSample, recast, castWithStockVoices, renewReadyVoices, keepVoices, removeSample, setCueSound, setMusic, forgetMusicNotes, setTakes, addTake, setStudioVoice, setSettled, addOwnTake, pin, pinAll, dropTake, dropTakes, reject, setMood, heard, wish, performBy, moodsUsed, briefOf,
   }
 })

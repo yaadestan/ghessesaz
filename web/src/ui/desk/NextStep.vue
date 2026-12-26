@@ -5,6 +5,7 @@ import ProgressLine from '../components/ProgressLine.vue'
 import { useCasting } from '../stores/casting'
 import { useProduction } from '../stores/production'
 import { useSound } from '../stores/sound'
+import { useStory } from '../stores/story'
 import { STAGES, useNextStep } from './nextStep'
 
 /** Where the work is, and the one button that brings it further. */
@@ -12,6 +13,7 @@ const next = useNextStep()
 const production = useProduction()
 const casting = useCasting()
 const sound = useSound()
+const story = useStory()
 </script>
 
 <template>
@@ -30,6 +32,11 @@ const sound = useSound()
       <button v-if="next.other" type="button" :title="next.other.title" @click="next.other.run()"><component :is="next.other.icon" :size="18" aria-hidden="true" />{{ next.other.action }}</button>
       <button type="button" class="primary" title="Ctrl + Enter" @click="next.run()"><component :is="next.icon" :size="20" aria-hidden="true" />{{ next.action }}</button>
     </template>
+    <div v-if="story.fresherVoices.length && !production.running" class="fresher" role="status">
+      <p>صدای آمادهٔ {{ story.fresherVoices.join('، ') }} در این نسخه تمیزتر شده است. اگر عوضش کنی، حرف‌هایشان دوباره ساخته می‌شود.</p>
+      <button type="button" @click="story.renewReadyVoices(true)">صدای تازه را بگیر</button>
+      <button type="button" class="bare" @click="story.keepVoices()">همین خوب است</button>
+    </div>
     <p v-if="!production.running && (production.error || casting.error || sound.error)" class="warn" role="alert">{{ production.error || casting.error || sound.error }}</p>
   </div>
 </template>
@@ -44,6 +51,7 @@ li span { display: grid; place-items: center; inline-size: 1.1rem; block-size: 1
 .now { color: var(--text); font-weight: 800; }
 .now span { border-color: var(--pumpkin); background: var(--pumpkin); }
 .status { flex: 1 1 14rem; font-weight: 600; }
+.fresher { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
 .guide > .warn { flex-basis: 100%; }
 @media (max-width: 47.99rem) { ol { inline-size: 100%; justify-content: space-between; } }
 </style>
