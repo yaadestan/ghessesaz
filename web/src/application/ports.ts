@@ -4,6 +4,7 @@ import type { Direction } from '@/domain/casting/voiceBrief'
 import type { Asset, Credit, Kind } from '@/domain/library/asset'
 import type { Makeable } from '@/domain/library/soundBrief'
 import type { assess, Take } from '@/domain/production/take'
+import type { HeardWord } from '@/domain/text/passage'
 import type { Project, ProjectSummary } from './project'
 
 /** 0 to 1, with what is being done. */
@@ -33,6 +34,8 @@ export interface VoicePrinter {
 export interface Recognizer {
   prepare(onProgress: OnProgress): Promise<void>
   transcribe(sound: Samples): Promise<string>
+  /** With the time of each word, where it can tell. */
+  words?(sound: Samples): Promise<HeardWord[]>
 }
 
 /** Measures a take (domain/production/take.ts), away from the page. */

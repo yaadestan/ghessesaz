@@ -16,8 +16,8 @@ const sounds = new Map([first, second, third].map((beat, i) => [beat.id, voice(1
 const clipsWith = (edits = {}) => timeline(beats, (beat) => sounds.get(beat), edits)
 
 it('the timeline has a breath between lines, longer when the speaker changes', () => {
-  expect(clipsWith().map((clip) => Number(clip.gap.toFixed(2)))).toEqual([0, 1.45, 0.3])
-  expect(seconds(mix(clipsWith()))).toBeCloseTo(6 + 1.75, 1)
+  expect(clipsWith().map((clip) => Number(clip.gap.toFixed(2)))).toEqual([0, 1.45, 0.4])
+  expect(seconds(mix(clipsWith()))).toBeCloseTo(6 + 1.85, 1)
 })
 
 it('the studio changes the silence before a line and its loudness', () => {

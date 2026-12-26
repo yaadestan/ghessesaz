@@ -2,6 +2,7 @@ import { seconds, trim, type Samples } from '@/domain/audio/signal'
 import { segmentsOf, type Segment } from '@/domain/production/segment'
 import { assess as assessHere, flaws, isSound, type Take } from '@/domain/production/take'
 import type { Performer } from './performers'
+import { phrasingFor } from './phrasing'
 import type { Assess, Recognizer } from './ports'
 import { SAME_PERSON } from '@/domain/production/improve'
 import { pitchOf } from '@/domain/casting/voiceSample'
@@ -74,7 +75,7 @@ export class StoryProduction {
     const fits = (take: Take) => isSound(take) && !take.unasked && (take.likeness ?? 1) >= SAME_VOICE && (pitch === undefined || take.traits.pitch === undefined || Math.abs(take.traits.pitch - pitch) <= SAME_PERSON)
     const enough = () => made.filter(isSound).length >= wanted && made.some(fits)
     const listen = async (audio: Samples, seed: number): Promise<Take> => {
-      const take = await this.assess(text, audio, await this.recognizer.transcribe(audio), seed, voiceId)
+      const take = await this.listened(segment, text, audio, seed, voiceId)
       return this.ear && from && seconds(audio) >= TELLING ? { ...take, likeness: await this.ear.alike(audio, from) } : take
     }
     for (let i = 0; i < wanted + spare && !signal.aborted; ) {
@@ -87,6 +88,14 @@ export class StoryProduction {
       else break
     }
     for (const take of heard) made.push(await take)
+  }
+
+  /** What was heard, and where its words are when the recogniser can tell. */
+  private async listened(segment: Segment, text: string, audio: Samples, seed: number, voiceId: string): Promise<Take> {
+    if (!this.recognizer.words) return this.assess(text, audio, await this.recognizer.transcribe(audio), seed, voiceId)
+    const words = await this.recognizer.words(audio)
+    const take = await this.assess(text, audio, words.map((word) => word.text).join(' '), seed, voiceId)
+    return { ...take, words, missed: phrasingFor(segment, { audio, words }).missed }
   }
 
   /** The best of the new takes, and the earlier ones of every voice that the character still has, which the user may return to. */

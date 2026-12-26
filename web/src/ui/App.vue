@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { BookA, CircleHelp, CodeXml, House, LibraryBig, Theater } from '@lucide/vue'
-import { onMounted, ref } from 'vue'
+import { BookA, CircleHelp, CodeXml, History, House, LibraryBig, Sparkles, Theater } from '@lucide/vue'
+import { defineAsyncComponent, onMounted, ref } from 'vue'
 import type { PromptWishes } from '@/domain/story/promptWishes'
+import NewsDialog from './about/NewsDialog.vue'
 import AgentButton from './agent/AgentButton.vue'
 import { useAgent } from './agent/useAgent'
 import AskDialog from './components/AskDialog.vue'
@@ -21,15 +22,22 @@ import { useStory } from './stores/story'
 import NewStoryPage from './write/NewStoryPage.vue'
 import SourcePage from './write/SourcePage.vue'
 
-type Page = 'home' | 'new' | 'desk' | 'source' | 'library' | 'words' | 'guide'
+/** Pages to read; they are fetched when somebody wants them. */
+const FeaturesPage = defineAsyncComponent(() => import('./about/FeaturesPage.vue'))
+const ChangesPage = defineAsyncComponent(() => import('./about/ChangesPage.vue'))
+
+const PAGES = ['home', 'new', 'desk', 'source', 'library', 'words', 'guide', 'features', 'changes'] as const
+type Page = (typeof PAGES)[number]
 const story = useStory()
 const settings = useSettings()
 const keep = useKeep()
 const agent = useAgent()
 const { playing, stop } = usePlayer()
 const page = ref<Page>('home')
+/** The page that the address asks for is there. */
+const arrived = ref(false)
 const begins = ref<PromptWishes['task']>('write')
-const PLACES = { home: ['خانه', House], library: ['صداها', LibraryBig], words: ['تلفظ‌ها', BookA], guide: ['راهنما', CircleHelp] } as const
+const PLACES = { home: ['خانه', House], library: ['صداها', LibraryBig], words: ['تلفظ‌ها', BookA], features: ['امکانات', Sparkles], guide: ['راهنما', CircleHelp] } as const
 
 function show(wanted: Page) {
   stop()
@@ -40,9 +48,8 @@ function show(wanted: Page) {
 /** The browser's back button works too. */
 function follow() {
   const wanted = location.hash.slice(1) as Page
-  const known: readonly Page[] = ['home', 'new', 'desk', 'source', 'library', 'words', 'guide']
   const needsStory = wanted === 'desk' || wanted === 'source'
-  show(known.includes(wanted) && !(needsStory && !story.project.entries.length) ? wanted : 'home')
+  show(PAGES.includes(wanted) && !(needsStory && !story.project.entries.length) ? wanted : 'home')
 }
 function begin(from: PromptWishes['task']) {
   begins.value = from
@@ -52,6 +59,7 @@ onMounted(async () => {
   addEventListener('hashchange', follow)
   await Promise.all([story.openLatest(), settings.findEngine()])
   follow()
+  arrived.value = true
   if (settings.engineFound) void keep.start()
   if (settings.engineFound) agent.connect()
 })
@@ -75,14 +83,18 @@ onMounted(async () => {
       <SourcePage v-else-if="page === 'source'" @done="show('desk')" />
       <LibraryPage v-else-if="page === 'library'" />
       <PronunciationPage v-else-if="page === 'words'" />
+      <FeaturesPage v-else-if="page === 'features'" @start="show('home')" @changes="show('changes')" />
+      <ChangesPage v-else-if="page === 'changes'" />
       <GuidePage v-else @start="show('home')" />
     </main>
     <footer>
       <p>ساختهٔ <strong>سجاد ثروت‌جو</strong></p>
       <p class="quiet">قصه و صدایت در همین {{ keep.keeping ? 'کامپیوتر' : 'مرورگر' }} می‌ماند، مگر خودت سرویس دیگری را انتخاب کنی.</p>
+      <button type="button" class="bare" @click="show('changes')"><History :size="18" aria-hidden="true" />تغییرات</button>
       <a class="button bare" href="https://github.com/yaadestan/ghessesaz"><CodeXml :size="18" aria-hidden="true" />کد برنامه در GitHub</a>
     </footer>
   </div>
+  <NewsDialog v-if="arrived && page === 'home'" @all="show('changes')" />
   <AskDialog />
   <CleanDialog />
   <ContextMenu />
@@ -98,6 +110,6 @@ nav { display: flex; flex: 1; }
 [aria-current] { color: var(--accent); font-weight: 800; }
 main { flex: 1; }
 footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 2rem; padding: 1rem var(--gutter); border-block-start: 1px solid var(--line); font-size: 0.875rem; }
-@media (max-width: 26rem) { header .back span, .brand svg { display: none; } }
 @media (max-width: 40rem) { nav span { display: none; } header { gap: 0.25rem; } nav { justify-content: end; } }
+@media (max-width: 26rem) { header .back span, .brand svg, nav button:first-child { display: none; } .brand { font-size: 1.4rem; } header { gap: 0; } header :deep(button:not(.brand)) { min-inline-size: 2.4rem; padding-inline: 0.3rem; } }
 </style>

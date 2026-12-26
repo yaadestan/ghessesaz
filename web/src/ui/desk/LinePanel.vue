@@ -13,6 +13,7 @@ import { hasWord } from '@/domain/text/lexicon'
 import { askText } from '../ask'
 import { inkOf } from '../colours'
 import PlayButton from '../components/PlayButton.vue'
+import RestChoice from '../components/RestChoice.vue'
 import { fa } from '../digits'
 import { openMenu } from '../menu/menu'
 import { MOOD_ICONS } from '../moodIcons'
@@ -26,6 +27,7 @@ import { useRecorder } from '../stores/recorder'
 import { useSameVoice } from '../stores/sameVoice'
 import { useProduction } from '../stores/production'
 import { useStory } from '../stores/story'
+import { useStudio } from '../stores/studio'
 import PlaceSliders from './PlaceSliders.vue'
 import { useMenus } from './useMenus'
 
@@ -35,6 +37,7 @@ const NEW = '+'
 const story = useStory()
 const desk = useDesk()
 const production = useProduction()
+const studio = useStudio()
 const menus = useMenus()
 const sameVoice = useSameVoice()
 const recorder = useRecorder()
@@ -124,6 +127,11 @@ async function direct() {
       <button type="submit" :disabled="!wish.trim()"><Sparkles :size="18" aria-hidden="true" />با این توضیح بساز</button>
       <span class="quiet">حدود {{ fa(actingCost([segment])) }} کاراکتر از اعتبارت</span>
     </form>
+
+    <fieldset v-if="used?.words">
+      <legend>مکث‌های این جمله</legend>
+      <RestChoice :model-value="story.project.edits[segment.id]?.rests" label="مکث‌های این جمله" usual="مثل کل قصه" @update:model-value="studio.setRests(segment.id, $event)" />
+    </fieldset>
 
     <fieldset id="pronunciation">
       <legend>تلفظ و کشش کلمه‌ها</legend>

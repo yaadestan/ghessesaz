@@ -15,8 +15,8 @@ const sound = useSound()
 const studio = useStudio()
 const clip = computed(() => sound.clips.find((c) => c.id === props.id))
 const edit = computed(() => story.project.edits[props.id])
-/** Whether something of the place was changed; the pace of words is not. */
-const moved = computed(() => Boolean(clip.value?.overlap) || Object.entries(edit.value ?? {}).some(([key, value]) => key !== 'paces' && value !== undefined))
+/** Whether something of the place was changed; the pace of words and the rests are not. */
+const moved = computed(() => Boolean(clip.value?.overlap) || Object.entries(edit.value ?? {}).some(([key, value]) => !['paces', 'rests'].includes(key) && value !== undefined))
 const first = computed(() => sound.clips[0]?.id === props.id)
 /** Seconds of the voice before it that it takes, as heard now. */
 const over = ref(0)

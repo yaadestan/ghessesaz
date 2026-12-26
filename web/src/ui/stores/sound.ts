@@ -75,7 +75,7 @@ export const useSound = defineStore('sound', () => {
   const preparing = ref(false)
   let latest = 0
   watch(
-    () => [project.value.id, project.value.entries, chosen.value, project.value.edits, project.value.tracks, project.value.intro, project.value.music, project.value.outro, project.value.cueSounds],
+    () => [project.value.id, project.value.entries, chosen.value, project.value.edits, project.value.rests, project.value.tracks, project.value.intro, project.value.music, project.value.outro, project.value.cueSounds],
     async () => {
       const mine = ++latest
       // Effects on hundreds of lines take seconds; the page must not stand still. What is known already takes no time, and then nothing waits.

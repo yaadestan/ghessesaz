@@ -37,6 +37,21 @@ function matching(a: string, b: string): number[] {
   return partner
 }
 
+/** Where each word of a sentence is heard, without the silence after it. */
+export function wordPlaces(words: readonly string[], heard: readonly HeardWord[], length: number): [from: number, to: number][] | undefined {
+  const owners = heard.flatMap((word, i) => [...letters(word.text)].map(() => i))
+  if (!owners.length) return undefined
+  const spelt = words.map(letters)
+  const partner = matching(spelt.join(''), heard.map(({ text }) => letters(text)).join(''))
+  let first = 0
+  return spelt.map((word) => {
+    const last = first + Math.max(0, word.length - 1)
+    const [from, to] = [first, last].map((at) => heard[owners[partner[Math.min(at, partner.length - 1)]!]!]!) as [HeardWord, HeardWord]
+    first += word.length
+    return [Math.min(from.start, length), Math.min(to.end, length)]
+  })
+}
+
 /** Where some words of a sentence are heard: from and to in seconds. The recogniser may have written the sentence a little differently. */
 export function passageOf(before: string, words: string, after: string, heard: readonly HeardWord[], length: number): [from: number, to: number] | undefined {
   const owners = heard.flatMap((word, i) => [...letters(word.text)].map(() => i))

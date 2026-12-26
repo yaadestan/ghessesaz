@@ -2,6 +2,7 @@ import { hisses, measureVoice, type VoiceTraits } from '../audio/acoustics'
 import { abruptness, seconds, type Samples } from '../audio/signal'
 import { SAME_VOICE } from '../casting/likeness'
 import { letters, similarity } from '../text/persian'
+import type { HeardWord } from '../text/passage'
 import { unasked } from '../text/questions'
 
 /** In place of a voice, for a line that the user said and recorded. */
@@ -18,6 +19,10 @@ export interface Take {
   hiss: boolean
   /** Questions of the text that sound like plain sentences. */
   unasked?: number
+  /** When each word was heard; earlier versions did not keep it. The rests and the drawn-out words are placed by it. */
+  words?: readonly HeardWord[]
+  /** Ends of sentences that the voice ran through. */
+  missed?: number
   /** Its length against what the text needs: 1 is natural. */
   pace: number
   traits: VoiceTraits
@@ -51,6 +56,7 @@ export function assess(text: string, audio: Samples, heard: string, seed: number
 export const isSound = (take: Take) => !take.hiss && take.accuracy >= ACCURATE && take.pace > 0.55 && take.pace < 2.2
 
 const CALM = 1.25 // the pace that suits a story
+const RUN_THROUGH = 2 // points for a sentence that ends without a rest
 const CUT_INTO = 5 // points for a first letter that is not whole
 
 /** How unfit a take is by itself, in the unit of the pitch: one semitone is one point. */
@@ -61,6 +67,7 @@ export function flaws(take: Take): number {
     (take.hiss ? 50 : 0) +
     (1 - take.accuracy) * 60 +
     (take.unasked ?? 0) * 6 +
+    (take.missed ?? 0) * RUN_THROUGH +
     Math.abs(Math.log2(take.pace / CALM)) * 1.5 +
     pitchDrift * 0.5 +
     toneDrift * 0.4 +

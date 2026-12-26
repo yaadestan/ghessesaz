@@ -5,6 +5,7 @@
 import { STOCK_VOICE_IDS } from '../../domain/casting/stockVoices'
 import { PRESETS } from '../../domain/production/effects'
 import { COMPLAINTS } from '../../domain/production/revision'
+import { REST_STYLES } from '../../domain/prosody/style'
 import { DEFAULT_WISHES } from '../../domain/story/promptWishes'
 import { MOOD_IDS, MOODS } from '../../domain/story/mood'
 import { scriptPrompt } from '../../domain/story/scriptPrompt'
@@ -298,7 +299,7 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     name: 'timeline_edit', title: 'Edit the timeline', fa: 'تایم‌لاین را تنظیم می‌کند',
-    description: 'Changes placing and sound of pieces and tracks as one undoable step. Nothing is generated again. Silence defaults: 0.3 s same speaker, 0.45 s between speakers.',
+    description: 'Changes placing and sound of pieces and tracks as one undoable step. Nothing is generated again. The program rests at the marks of the text and draws words out by itself, and leaves 0.3 to 1 s between pieces by what is said.',
     inputSchema: object({
       clips: list(object({
         line_id: LINE,
@@ -310,6 +311,7 @@ export const TOOLS: readonly Tool[] = [
         fade_in: number('Seconds.', 0, 10),
         fade_out: number('Seconds.', 0, 10),
         speed: number('1 is as made.', 0.7, 1.5),
+        rests: one(['story', ...REST_STYLES], 'How much this piece rests at its marks; "story" is as the whole story.'),
         chapter: text('A chapter with this name starts here; "" removes it.', { maxLength: 80 }),
         effects: EFFECTS,
         curve: list(object({ at: number('Seconds into the take.', 0, 600), gain_db: number('-36 is silence.', -36, 12) }, ['at', 'gain_db']), 'Loudness changes inside the piece; empty removes them.', 50),
@@ -326,6 +328,7 @@ export const TOOLS: readonly Tool[] = [
         steady: flag('A character only: every mood from the calm clip.'),
         rises: flag('Music only: comes up where nobody speaks.'),
       }, ['track']), 'Tracks.', 50),
+      rests: one([...REST_STYLES], 'How much the voices rest in the whole story: "none" is as the model read it, "many" is measured. Default: natural.'),
     }),
   },
   {

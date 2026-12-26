@@ -2,6 +2,7 @@ import type { Samples } from '@/domain/audio/signal'
 import { directed, type Direction } from '@/domain/casting/voiceBrief'
 import { spokenText, type Segment } from '@/domain/production/segment'
 import { actedText, plainText } from '@/domain/story/delivery'
+import { undrawn, withBreaths } from '@/domain/prosody/spelling'
 import { respell } from '@/domain/text/lexicon'
 import { pokkaText } from '@/domain/text/phonemes'
 import { heardText, type Dictionary } from './dictionary'
@@ -44,7 +45,7 @@ export class ClipPerformer extends Performer {
     const clip = spokenFrom(project, sample)
     const voice = this.voices.get(clip) ?? (await this.speech.encodeVoice(clip))
     this.voices.set(clip, voice)
-    const text = pokkaText(spokenText(respell(plainText(segment.text), this.dictionary, segment.said), segment.mood))
+    const text = pokkaText(spokenText(undrawn(withBreaths(respell(plainText(segment.text), this.dictionary, segment.said))), segment.mood))
     return this.speech.speak({ text, voice, seed })
   }
 }

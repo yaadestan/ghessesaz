@@ -13,10 +13,14 @@ const SCALES: [number, string][] = [
   [1e3, 'هزار'],
 ]
 
+/** «سلاااام» is «سلام», and «سلاـــم» is a way to write it. */
+const DRAWN = /(\p{L})\1{2,}/gu
+
 /** One code point for each letter, ASCII digits, tidy spaces. Line breaks stay. */
 export function normalizeCharacters(text: string): string {
   return text
     .replace(/\r\n?/g, '\n')
+    .replace(/([اآوی])ـ{2,}/gu, '$1$1$1')
     .replace(/./gu, (c) => VARIANTS[c] ?? c)
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
@@ -53,6 +57,8 @@ export function letters(text: string): string {
   return spokenNumbers(normalizeCharacters(text))
     .replace(MARKS, '')
     .replace(/أ|إ/g, 'ا')
+    .replace(/آا{2,}/gu, 'آ')
+    .replace(DRAWN, '$1')
     .replace(/[^\p{L}]/gu, '')
 }
 

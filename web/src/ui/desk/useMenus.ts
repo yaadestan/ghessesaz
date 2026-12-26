@@ -5,6 +5,7 @@ import {
 import { newSample } from '@/application/castVoices'
 import { speedEdit } from '@/application/editSound'
 import { CUT_INS, overlapOf, type Placement } from '@/domain/production/overlap'
+import { RESTS } from '@/application/phrasing'
 import { clipOf, validTakes } from '@/application/project'
 import { sampleFor } from '@/domain/casting/casting'
 import { COMPLAINTS, type Complaint } from '@/domain/production/revision'
@@ -12,6 +13,7 @@ import type { Segment } from '@/domain/production/segment'
 import { isSound, OWN_VOICE, type Take } from '@/domain/production/take'
 import { READING_SPEEDS } from '@/domain/production/shaping'
 import { SCORE, SCORES, type Clip, type Music as Tune, type Score } from '@/domain/production/timeline'
+import type { RestStyle } from '@/domain/prosody/style'
 import { MOOD_IDS, MOODS, type Mood } from '@/domain/story/mood'
 import { plainText } from '@/domain/story/delivery'
 import { isSpeech, type Ambience, type Cue, type Entry, type Speech } from '@/domain/story/story'
@@ -245,6 +247,11 @@ export function useMenus() {
     note: 'برداشت تازه‌ای کنار ضبط خودت می‌شود؛ قبلی سر جایش می‌ماند.',
     keep: (sound) => story.addOwnTake(segment, sound),
   }) })
+  const restsOf = ({ id }: Segment): Item => {
+    const now = story.project.edits[id]?.rests
+    const styles = Object.entries(RESTS).map(([style, { name }]): Item => ({ name, icon: Timer, checked: now === style, run: () => studio.setRests(id, style as RestStyle) }))
+    return { name: 'مکث‌ها', icon: Timer, sections: () => [{ title: 'همین جمله', items: [{ name: 'مثل کل قصه', icon: Timer, checked: now === undefined, run: () => studio.setRests(id) }, ...styles] }] }
+  }
   const ofSegment = (segment: Segment): Item[] => {
     const take = story.chosen.get(segment.id)
     if (!take) return [own(segment), ...paidLine(segment), changed(segment), { name: 'صدایش را بساز', icon: Hammer, keys: 'B', disabled: Boolean(production.missing) || production.waiting.has(segment.id), run: () => production.makeOne(segment) }, speedOf(segment), ...startOf(segment.id)]
@@ -253,6 +260,7 @@ export function useMenus() {
       { name: 'پخش قصه از این‌جا', icon: Play, run: () => playFromClip(segment.id) },
       { name: `برداشت‌ها (${fa(validTakes(story.project, segment).length)})`, icon: ListMusic, sections: () => takes(segment) },
       speedOf(segment),
+      restsOf(segment),
       ...startOf(segment.id),
       { name: 'دوباره بساز', icon: RefreshCw, keys: 'R', run: () => production.again(segment) },
       own(segment),

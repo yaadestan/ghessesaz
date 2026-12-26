@@ -4,13 +4,14 @@ import type { Effects } from './effects'
 import type { Splice } from './shaping'
 import { concat, levels, meanSquare, percentile, RATE, silence, type Samples } from '../audio/signal'
 import { plainText } from '../story/delivery'
+import { restBetween } from '../prosody/score'
+import type { RestStyle } from '../prosody/style'
 import type { Overlap } from '../story/story'
 import { heardPart, makeRoom, startOver } from './overlap'
-import { isSegment, type Beat } from './segment'
+import { isSegment, type Beat, type Segment } from './segment'
 
 const LEVEL = 0.1 // RMS of the spoken parts
 const PEAK = 0.89
-const GAP = { sameSpeaker: 0.3, turn: 0.45 }
 const MUSIC = { lead: 1.5, tail: 2, underSpeech: -18, fade: 1.5 }
 /** Music before and after the story: how loud beside speech, how long at most, and how long it goes on under the first words or starts before the last ones end. */
 const FRAME = { level: -6, longest: 30, over: 2.5, fadeIn: 0.05, fadeOut: 2.5, rise: 1.5 }
@@ -37,6 +38,8 @@ export interface Edit {
   paces?: readonly WordPace[]
   /** Parts that are taken out of it, and silences that are let in. */
   splices?: readonly TakeSplice[]
+  /** How much this line rests, when it is not as the whole story does. */
+  rests?: RestStyle
   /** How its loudness goes up and down. */
   curve?: readonly TakePoint[]
   effects?: Effects
@@ -213,9 +216,11 @@ export function timeline(
   soundOf: (id: string) => Samples | undefined,
   edits: Readonly<Record<string, Edit>> = {},
   tracks: Readonly<Record<string, Track>> = {},
+  /** Of the usual rests between two lines. */
+  rests = 1,
 ): Clip[] {
   const clips: Clip[] = []
-  let speaker: string | undefined
+  let said: Segment | undefined
   let pause = 0
   let latest = 0 // where the last sound so far stops
   let heard = 0 // and where the last of them falls silent
@@ -229,7 +234,7 @@ export function timeline(
     const found = soundOf(beat.id)
     if (!found) continue
     const spoken = isSegment(beat)
-    const breath = spoken && speaker ? (speaker === beat.speaker ? GAP.sameSpeaker : GAP.turn) : 0
+    const breath = spoken && said ? restBetween(plainText(said.text), plainText(beat.text), said.speaker === beat.speaker) * rests : 0
     const { gap = pause + breath, gain = 0, muted = false, cut, fade: fades } = edits[beat.id] ?? {}
     const track = spoken ? beat.speaker : SCENE
     const sound = cutOff(spoken ? level(found) : cueSound(found, beat.seconds), cut, fades)
@@ -255,7 +260,7 @@ export function timeline(
     latest = Math.max(latest, end(clip))
     heard = Math.max(heard, start + (heardPart(sound)?.[1] ?? sound.length))
     if (spoken) busy.set(beat.speaker, end(clip))
-    if (spoken) speaker = beat.speaker
+    if (spoken) said = beat
     pause = 0
   }
   return makeRoom(clips)

@@ -27,6 +27,7 @@ const sound = useSound()
     <ProgressLine v-else-if="sound.rendering" class="status" :share="sound.rendering.share" label="آماده‌کردن فایل" />
     <template v-else-if="next">
       <p class="status">{{ next.says }}</p>
+      <button v-if="next.other" type="button" :title="next.other.title" @click="next.other.run()"><component :is="next.other.icon" :size="18" aria-hidden="true" />{{ next.other.action }}</button>
       <button type="button" class="primary" title="Ctrl + Enter" @click="next.run()"><component :is="next.icon" :size="20" aria-hidden="true" />{{ next.action }}</button>
     </template>
     <p v-if="!production.running && (production.error || casting.error || sound.error)" class="warn" role="alert">{{ production.error || casting.error || sound.error }}</p>

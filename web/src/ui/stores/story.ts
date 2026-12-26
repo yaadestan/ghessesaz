@@ -32,7 +32,7 @@ function plain<T>(value: T): T {
 }
 
 /** What can be undone. Takes are not: making them costs time or money, so none is thrown away by going back. */
-const UNDOABLE = ['title', 'entries', 'notes', 'genders', 'samples', 'cueSounds', 'pins', 'wishes', 'edits', 'tracks', 'intro', 'music', 'outro', 'credits', 'finish', 'performer'] as const satisfies readonly (keyof Project)[]
+const UNDOABLE = ['title', 'entries', 'notes', 'genders', 'samples', 'cueSounds', 'pins', 'wishes', 'edits', 'rests', 'tracks', 'intro', 'music', 'outro', 'credits', 'finish', 'performer'] as const satisfies readonly (keyof Project)[]
 type Undoable = Pick<Project, (typeof UNDOABLE)[number]>
 const DEPTH = 100
 
@@ -235,6 +235,10 @@ export const useStory = defineStore('story', () => {
     })
   }
 
+  /** Other words in all lines at once. */
+  const replaceWords = (from: string, to: string) => change({ entries: project.value.entries.map((entry) => (isSpeech(entry) && entry.text.includes(from) ? { ...entry, text: entry.text.replaceAll(from, to).replace(/ {2,}/gu, ' ').trim() || entry.text } : entry)) })
+  /** The guesses about who speaks are taken as right. */
+  const trustGuesses = () => change({ entries: project.value.entries.map((entry) => (isSpeech(entry) && !entry.certain ? { ...entry, certain: true } : entry)) })
   const fixMisread = () => change({ entries: project.value.entries.map((entry) => (isSpeech(entry) ? { ...entry, text: respell(entry.text) } : entry)) })
 
   /** Who made the sound at a place; nobody has to be named for the user's own. */
@@ -370,7 +374,7 @@ export const useStory = defineStore('story', () => {
     canRedo: computed(() => future.value.length > 0),
     undo: () => travel(past, future),
     redo: () => travel(future, past),
-    change, asOne, stockSample, save, open, openLatest, refresh, restore, remove, retitle, analyse, begin, insert, split, carve, pauseAt, duplicate, editEntry, sayHere, removeEntry, moveEntry, shiftEntry, rename, fixMisread,
+    change, asOne, stockSample, save, open, openLatest, refresh, restore, remove, retitle, analyse, begin, insert, split, carve, pauseAt, duplicate, editEntry, sayHere, removeEntry, moveEntry, shiftEntry, rename, fixMisread, replaceWords, trustGuesses,
     genderOf, wrongGender, castReady, setGender, addSample, recast, castWithStockVoices, removeSample, setCueSound, setMusic, forgetMusicNotes, setTakes, setStudioVoice, setSettled, addOwnTake, pin, pinAll, dropTake, dropTakes, reject, setMood, heard, wish, performBy, moodsUsed, briefOf,
   }
 })

@@ -11,9 +11,10 @@ import { OWN_VOICE, type Take } from '@/domain/production/take'
 import { sampleFor } from '@/domain/casting/casting'
 import { plainText, type PerformerName } from '@/domain/story/delivery'
 import type { Mood } from '@/domain/story/mood'
+import type { RestStyle } from '@/domain/prosody/style'
 import { NO_NOTES, type Notes } from '@/domain/story/notes'
-import { breaths, easySpeed } from '@/domain/production/shaping'
-import { NARRATOR, type Entry } from '@/domain/story/story'
+import type { Entry } from '@/domain/story/story'
+import { naturally, scaleOf } from './phrasing'
 import { edited, shapedSound, type Edited, type Made } from './editSound'
 
 /** A voice kept in the ElevenLabs account, so that new moods get the same voice. */
@@ -51,6 +52,8 @@ export interface Project extends ProjectSummary {
   /** What the user asked the ElevenLabs actor for, by segment. */
   wishes: Record<string, string>
   edits: Record<string, Edit>
+  /** How much the voices rest; natural when it is not said. */
+  rests?: RestStyle
   tracks: Record<string, Track>
   /** Before, under and after the story. */
   intro?: Music
@@ -192,13 +195,25 @@ export function madeSound(project: Project, id: string, take?: Take): Made | und
 }
 const spoken = new WeakMap<readonly Entry[], Map<string, Segment>>()
 /** What is changed about a sound, with what is set for everything its character says. */
-export function editOf({ entries, edits, tracks }: Project, id: string, take?: Take): Edit | undefined {
+export function editOf({ entries, edits, tracks, rests }: Project, id: string, take?: Take): Edit | undefined {
   if (!spoken.has(entries)) spoken.set(entries, new Map(segmentsOf(entries).map((segment) => [segment.id, segment])))
   const segment = spoken.get(entries)!.get(id)
-  const { effects, speed = segment && take && edits[id]?.speed === undefined ? easySpeed(segment.text, take.audio, segment.speaker === NARRATOR) : 1 } = tracks[segment?.speaker ?? ''] ?? {}
-  const rests = segment && take ? breaths(take.audio, segment.speaker === NARRATOR).map((rest) => ({ ...rest, take: takeKey(take) })) : []
-  if (!effects && speed === 1 && !rests.length) return edits[id]
-  return { ...edits[id], ...(rests.length && { splices: [...rests, ...(edits[id]?.splices ?? [])] }), effects: combined(effects, edits[id]?.effects), speed: speed * (edits[id]?.speed ?? 1) }
+  const own = edits[id]
+  const { effects, speed: usual } = tracks[segment?.speaker ?? ''] ?? {}
+  const asked = usual === undefined ? own?.speed : usual * (own?.speed ?? 1)
+  if (!segment || !take) return effects || usual !== undefined ? { ...own, effects: combined(effects, own?.effects), speed: asked } : own
+  const key = takeKey(take)
+  const here = <T extends { take: string }>(all: readonly T[] = []) => all.filter((one) => one.take === key)
+  const { speed, paces, splices } = naturally(segment, take, own?.rests ?? rests, { speed: asked, paces: here(own?.paces), splices: here(own?.splices) })
+  if (!effects && speed === 1 && !paces.length && !splices.length) return own
+  return {
+    ...own,
+    ...(splices.length && { splices: [...splices.map((splice) => ({ ...splice, take: key })), ...(own?.splices ?? [])] }),
+    // No word belongs to these: the user has not set them.
+    ...(paces.length && { paces: [...paces.map((pace) => ({ ...pace, take: key, words: '', nth: 0 })), ...(own?.paces ?? [])] }),
+    effects: combined(effects, own?.effects),
+    speed,
+  }
 }
 /** With everything that was changed about it. */
 export const editedSound = (project: Project, id: string, take?: Take): Edited | undefined => {
@@ -223,7 +238,7 @@ export function* workOut(project: Project, chosen: ReadonlyMap<string, Take>): G
 }
 
 export function clipsOf(project: Project): Clip[] {
-  return timeline(beatsOf(project.entries), finder(project, chosenTakes(project)), project.edits, project.tracks)
+  return timeline(beatsOf(project.entries), finder(project, chosenTakes(project)), project.edits, project.tracks, scaleOf(project.rests))
 }
 
 const LETTERS_A_SECOND = 13
@@ -242,7 +257,7 @@ export function boardOf(project: Project, chosen = chosenTakes(project)): Clip[]
   const beats = beatsOf(project.entries)
   const byId = new Map(beats.map((beat) => [beat.id, beat]))
   const soundOf = finder(project, chosen)
-  return timeline(beats, (id) => soundOf(id) ?? placeFor(byId.get(id)!), project.edits, project.tracks).map((clip) => (soundOf(clip.id) ? clip : { ...clip, muted: true, planned: true }))
+  return timeline(beats, (id) => soundOf(id) ?? placeFor(byId.get(id)!), project.edits, project.tracks, scaleOf(project.rests)).map((clip) => (soundOf(clip.id) ? clip : { ...clip, muted: true, planned: true }))
 }
 
 /** The music and the backgrounds. What is muted keeps its place, so that nothing else moves. */

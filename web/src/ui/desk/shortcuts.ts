@@ -5,6 +5,7 @@ import { usePlayer } from '../player'
 import { useSoundEditor } from '../editor/soundEditor'
 import { useDesk } from '../stores/desk'
 import { useProduction } from '../stores/production'
+import { useReview } from '../stores/review'
 import { useSound } from '../stores/sound'
 import { useStory } from '../stores/story'
 import { useClipTools } from '../timeline/useClipTools'
@@ -17,13 +18,13 @@ export const SHORTCUTS: readonly [title: string, keys: readonly [keys: string, w
   ['نوشتن', [['Enter', 'نوشتن در جمله؛ دوباره: جملهٔ بعد'], ['Esc', 'بیرون آمدن از نوشتن'], ['N', 'جملهٔ تازه بعد از این'], ['Ctrl D', 'یک کپی از این'], ['Alt ↑ ↓', 'جابه‌جا کردن خط'], ['Delete', 'پاک کردن خط'], ['1 … 7', 'لحن جمله'], ['Ctrl K', 'درست کردن تلفظ']]],
   ['ساختن', [['Ctrl Enter', 'قدم بعدی، همان دکمهٔ نارنجی'], ['B', 'ساختن همین جمله'], ['R', 'دوباره ساختنش']]],
   ['چیدن', [['↑ ↓', 'خط قبل و بعد'], ['Shift ← →', 'زودتر یا دیرتر؛ زودتر از صفر یعنی روی حرف قبلی'], ['+ −', 'بلندتر و آرام‌تر'], ['M', 'بی‌صدا'], ['E', 'ویرایش صدا: منحنی بلندی و افکت‌ها'], ['S', 'نیم ثانیه سکوت در جای نشانگر'], ['Q W', 'بریدن پیش و بعد از نشانگر'], ['Shift + کشیدن', 'علامت زدن یک بازه روی خط‌کش'], ['X', 'حذف بازه از تکه'], ['Esc', 'برداشتن علامت بازه'], ['T', 'باز و بسته کردن تایم‌لاین'], ['Shift F10', 'همهٔ کارهای ممکن، مثل کلیک راست']]],
-  ['همه‌جا', [['Ctrl Z', 'برگرداندن'], ['Ctrl Y', 'انجام دوباره'], ['?', 'همین راهنما']]],
+  ['همه‌جا', [['Ctrl F', 'جست‌وجوی جمله‌ها و همهٔ کارها'], ['V', 'مرور: جمله‌هایی که بهتر است بشنوی'], ['Ctrl Z', 'برگرداندن'], ['Ctrl Y', 'انجام دوباره'], ['?', 'همین راهنما']]],
 ]
 
 const LETTERS = '[role="textbox"], input:not([type="range"], [type="radio"], [type="checkbox"]), textarea, select'
 
 /** The keyboard of the studio. Letters go by their place on the keyboard, so that they work in Persian too. */
-export function useShortcuts(view: { help(): void; fold(): void }) {
+export function useShortcuts(view: { help(): void; fold(): void; find(): void }) {
   const story = useStory()
   const desk = useDesk()
   const sound = useSound()
@@ -32,6 +33,7 @@ export function useShortcuts(view: { help(): void; fold(): void }) {
   const production = useProduction()
   const next = useNextStep()
   const player = usePlayer()
+  const review = useReview()
 
   const line = () => desk.line
   const take = () => desk.segment && story.chosen.get(desk.segment.id)
@@ -83,6 +85,8 @@ export function useShortcuts(view: { help(): void; fold(): void }) {
     Escape: () => (sound.loop = undefined),
     KeyN: () => editLine(story.insert(line()?.id ?? story.project.entries.at(-1)?.id, 'speech')),
     KeyT: view.fold,
+    KeyV: () => (review.open = true),
+    Slash: view.find,
     BracketLeft: () => turnTake(-1),
     BracketRight: () => turnTake(1),
     Equal: () => louder(1),
@@ -99,6 +103,7 @@ export function useShortcuts(view: { help(): void; fold(): void }) {
     'Ctrl+KeyZ': story.undo,
     'Ctrl+Shift+KeyZ': story.redo,
     'Ctrl+KeyY': story.redo,
+    'Ctrl+KeyF': view.find,
     'Ctrl+KeyD': () => line() && story.duplicate(line()!.id),
     'Ctrl+KeyK': () => line() && isSpeech(line()!) && desk.correct(),
     'Ctrl+Enter': () => next.value?.run(),

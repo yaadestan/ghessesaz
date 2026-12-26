@@ -22,11 +22,11 @@ export const READING_SPEEDS = [[0.75, 'خیلی شمرده'], [0.83, 'شمرده
 const EASY = { teller: 115, others: 135 }
 const SLOWEST = 0.7 // slower than this a voice sounds drawn out
 const FEWEST = 3 // words; a call may be fast
-/** How much a line has to be slowed down so that it can be followed; 1 when it is calm enough. The speech model reads some lines half as fast again as others. */
-export function easySpeed(text: string, sound: Samples, teller: boolean): number {
+/** How much a line has to be slowed down so that it can be followed; 1 when it is calm enough. The speech model reads some lines half as fast again as others. `rests` are the seconds of silence that it will have more. */
+export function easySpeed(text: string, sound: Samples, teller: boolean, rests = 0): number {
   const words = plainText(text).split(/\s+/u).filter(Boolean).length
   if (words < FEWEST) return 1
-  const pace = (words * 60) / seconds(sound)
+  const pace = (words * 60) / (seconds(sound) + rests)
   return Math.max(SLOWEST, Math.min(1, (teller ? EASY.teller : EASY.others) / pace))
 }
 const JOINT = { least: 0.109, most: 0.112 } // seconds of perfect silence; the speech model is told to put 0.11 between the sentences of a text

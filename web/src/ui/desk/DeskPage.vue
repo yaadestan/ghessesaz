@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AudioWaveform, CircleHelp, FileText, House, Keyboard, Redo2, SlidersHorizontal, Undo2, UsersRound } from '@lucide/vue'
+import { AudioWaveform, CircleHelp, FileText, House, Keyboard, Redo2, Search, SearchCheck, SlidersHorizontal, Undo2, UsersRound } from '@lucide/vue'
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import AgentButton from '../agent/AgentButton.vue'
 import ChangerDialog from '../components/ChangerDialog.vue'
@@ -13,11 +13,14 @@ import PumpkinMark from '../scene/PumpkinMark.vue'
 import { stored } from '../stored'
 import { useDesk, type Pane } from '../stores/desk'
 import { useKeep } from '../stores/keep'
+import { useReview } from '../stores/review'
 import { useStory } from '../stores/story'
 import SoundEditor from '../editor/SoundEditor.vue'
 import TimelinePanel from '../timeline/TimelinePanel.vue'
 import CastPanel from './CastPanel.vue'
 import ExportMenu from './ExportMenu.vue'
+import FindDialog from './FindDialog.vue'
+import ReviewDialog from './ReviewDialog.vue'
 import ScriptPanel from './ScriptPanel.vue'
 import { useShortcuts } from './shortcuts'
 import ShortcutsDialog from './ShortcutsDialog.vue'
@@ -28,12 +31,15 @@ const emit = defineEmits<{ home: []; source: []; guide: [] }>()
 const story = useStory()
 const desk = useDesk()
 const keep = useKeep()
+const review = useReview()
 const timeline = stored('ghessesaz-timeline-size', { open: true, height: 350 })
 const dialog = useTemplateRef<InstanceType<typeof ShortcutsDialog>>('dialog')
 const PANES: Record<Pane, [string, typeof FileText]> = { cast: ['نقش‌ها', UsersRound], script: ['متن', FileText], subject: ['تنظیم', SlidersHorizontal], timeline: ['تایم‌لاین', AudioWaveform] }
 
 const fold = () => (timeline.value.open = !timeline.value.open)
-const press = useShortcuts({ help: () => dialog.value?.show(), fold })
+const finder = useTemplateRef<InstanceType<typeof FindDialog>>('finder')
+const ways = { home: () => emit('home'), source: () => emit('source'), guide: () => emit('guide'), shortcuts: () => dialog.value?.show(), fold }
+const press = useShortcuts({ help: ways.shortcuts, fold, find: () => finder.value?.show() })
 onMounted(() => addEventListener('keydown', press))
 onBeforeUnmount(() => removeEventListener('keydown', press))
 
@@ -56,6 +62,8 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
       <span v-if="keep.keeping && keep.state === 'failed'" class="warn unsaved" role="alert" :title="keep.problem">روی کامپیوتر ذخیره نشد</span>
       <span v-else class="quiet saved" role="status">{{ story.saving ? 'در حال ذخیره…' : keep.keeping && keep.state === 'saved' ? 'روی این کامپیوتر ذخیره شد' : 'ذخیره شد' }}</span>
       <span class="space" />
+      <button type="button" class="find" title="جمله‌ها، نقش‌ها و همهٔ کارها (Ctrl + F)" @click="finder?.show()"><Search :size="18" aria-hidden="true" /><span>جست‌وجو</span></button>
+      <button type="button" class="find" title="جمله‌هایی که بهتر است بشنوی، و مکث‌ها (V)" :disabled="!story.chosen.size" @click="review.open = true"><SearchCheck :size="18" aria-hidden="true" /><span>مرور</span></button>
       <button type="button" class="icon" :disabled="!story.canUndo" aria-label="برگرداندن" title="برگرداندن (Ctrl + Z)" @click="story.undo()"><Undo2 :size="20" aria-hidden="true" /></button>
       <button type="button" class="icon" :disabled="!story.canRedo" aria-label="انجام دوباره" title="انجام دوباره (Ctrl + Y)" @click="story.redo()"><Redo2 :size="20" aria-hidden="true" /></button>
       <button type="button" class="icon wide" aria-label="میان‌برهای کیبورد" title="میان‌برهای کیبورد (?)" @click="dialog?.show()"><Keyboard :size="20" aria-hidden="true" /></button>
@@ -75,6 +83,8 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
       <button v-for="([name, icon], id) in PANES" :key="id" type="button" :class="id" :aria-pressed="desk.pane === id" @click="desk.pane = id"><component :is="icon" :size="20" aria-hidden="true" />{{ name }}</button>
     </nav>
     <ShortcutsDialog ref="dialog" />
+    <FindDialog ref="finder" :ways="ways" />
+    <ReviewDialog />
     <SameVoiceDialog />
     <ImproveDialog />
     <ChangerDialog />
@@ -94,6 +104,7 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
 .title:hover, .title:focus { background: var(--field); }
 .saved, .unsaved { font-size: 0.8125rem; white-space: nowrap; }
 .space { flex: 1; }
+@media (max-width: 83.99rem) { .find span { display: none; } }
 .cast { grid-area: cast; border-inline-end: 1px solid var(--line); }
 .script { grid-area: script; }
 .subject { grid-area: subject; min-inline-size: 0; border-inline-start: 1px solid var(--line); }

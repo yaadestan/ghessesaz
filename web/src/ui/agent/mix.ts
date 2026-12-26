@@ -6,6 +6,7 @@ import type { Kind } from '@/domain/library/asset'
 import { searchAssets } from '@/domain/library/search'
 import { chaptersOf } from '@/domain/production/chapters'
 import { BACKGROUND, leadOf, lengthOf, NO_BACKING, SCENE, SCORE, SCORES, type Clip, type Edit, type Score, type Track } from '@/domain/production/timeline'
+import type { RestStyle } from '@/domain/prosody/style'
 import type { Ambience, Cue } from '@/domain/story/story'
 import { decode } from '@/infrastructure/audio/codec'
 import { render } from '@/infrastructure/audio/render'
@@ -222,17 +223,18 @@ export const mixTools = {
     }
   },
 
-  timeline_edit({ clips = [], tracks = [] }: { clips?: Record<string, any>[]; tracks?: Record<string, any>[] }) {
+  timeline_edit({ clips = [], tracks = [], rests }: { clips?: Record<string, any>[]; tracks?: Record<string, any>[]; rests?: RestStyle }) {
     const story = sameStory()
     const studio = useStudio()
-    if (!clips.length && !tracks.length) throw new Refusal('Give "clips" or "tracks".')
+    if (!clips.length && !tracks.length && !rests) throw new Refusal('Give "clips", "tracks" or "rests".')
     // Everything is looked up before anything changes.
     const changes = clips.map((wanted) => ({ wanted, id: clipId(wanted.line_id) }))
     const named = tracks.map((wanted) => ({ wanted, name: trackName(wanted.track) }))
     story.asOne(() => {
+      if (rests) void story.change({ rests })
       for (const { wanted, id } of changes) {
         const before: Edit = story.project.edits[id] ?? {}
-        const edit: Edit = wanted.reset ? { paces: before.paces, chapter: before.chapter } : { ...before }
+        const edit: Edit = wanted.reset ? { paces: before.paces, rests: before.rests, chapter: before.chapter } : { ...before }
         const set = <K extends keyof Edit>(key: K, value: Edit[K]) => void (edit[key] = value)
         if (wanted.gap_seconds !== undefined) set('gap', wanted.gap_seconds)
         if (wanted.gain_db !== undefined) set('gain', wanted.gain_db)
@@ -240,6 +242,7 @@ export const mixTools = {
         if (wanted.cut_start !== undefined || wanted.cut_end !== undefined) set('cut', [wanted.cut_start ?? edit.cut?.[0] ?? 0, wanted.cut_end ?? edit.cut?.[1] ?? 0])
         if (wanted.fade_in !== undefined || wanted.fade_out !== undefined) set('fade', [wanted.fade_in ?? edit.fade?.[0] ?? 0, wanted.fade_out ?? edit.fade?.[1] ?? 0])
         if (wanted.speed !== undefined) set('speed', wanted.speed)
+        if (wanted.rests !== undefined) set('rests', wanted.rests === 'story' ? undefined : wanted.rests)
         if (wanted.chapter !== undefined) set('chapter', wanted.chapter || undefined)
         if (wanted.effects) set('effects', effectsOf(wanted.effects))
         if (wanted.curve || wanted.splices) {

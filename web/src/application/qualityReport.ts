@@ -24,14 +24,17 @@ export const traitsOf = (take: Take) => ({
 const APART = 5 // semitones
 const FAR = 5 // semitones or dB from the calm clip
 
+/** What can be wrong with a line, in the words that agents read. */
+export type Flag = 'misread' | 'hiss' | 'too fast' | 'too slow' | 'pitch wanders' | 'tone wanders' | 'unlike the calm clip' | 'question without its melody' | 'no rest between sentences'
+
 export function lineQuality(project: Project, segment: Segment, take: Take | undefined) {
   const about = { line_ids: segment.lineIds, speaker: segment.speaker, mood: segment.mood }
-  if (!take) return { ...about, made: false as const, flags: ['not made'], score: 100 }
+  if (!take) return { ...about, made: false as const, flags: ['not made'] as const, score: 100 }
   const calm = clipOf(project, segment.speaker, 'neutral')
   const diff = calm && take.voiceId !== OWN_VOICE && project.performer === 'pokka' ? differenceOf(take.audio, calm.audio) : undefined
   const noise = noiseFloor(take.audio)
   const far = Boolean(diff && (Math.abs(diff.pitch ?? 0) > FAR || diff.tone > 7))
-  const flags = [
+  const flags = ([
     take.accuracy < ACCURATE && 'misread',
     take.hiss && 'hiss',
     take.pace <= 0.55 && 'too fast',
@@ -39,7 +42,9 @@ export function lineQuality(project: Project, segment: Segment, take: Take | und
     take.traits.pitchDrift > 4 && 'pitch wanders',
     take.traits.toneDrift > 6 && 'tone wanders',
     far && 'unlike the calm clip',
-  ].filter((found): found is string => Boolean(found))
+    take.unasked && 'question without its melody',
+    take.missed && 'no rest between sentences',
+  ] as const).filter((found): found is Flag => Boolean(found))
   return {
     ...about,
     made: true as const,

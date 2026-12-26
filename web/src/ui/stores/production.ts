@@ -15,6 +15,7 @@ import { useLibrary } from './library'
 import { usePronunciation } from './pronunciation'
 import { useSettings } from './settings'
 import { useStory } from './story'
+import { useTroupe } from './troupe'
 
 export const useProduction = defineStore('production', () => {
   const settings = useSettings()
@@ -147,6 +148,13 @@ export const useProduction = defineStore('production', () => {
   }
   /** Everything that is still missing. */
   const makeStory = () => makeSome(() => remaining.value, 'قصه را با ElevenLabs بسازم؟')
+  /** From wherever the story stands to its whole sound, with what the program thinks is right. Only for the free voices. */
+  async function finishAlone() {
+    if (paid.value) return
+    if (story.guesses) await story.trustGuesses()
+    if (story.silentCharacters.length) await useTroupe().castReady()
+    if (!missing.value) await makeStory()
+  }
   /** Takes go out of the story. What ElevenLabs said was paid for, so it stays in the library. */
   async function retire({ id, speaker, text, mood }: Segment, takes: readonly Take[]) {
     for (const take of takes) if (take.by || take.voiceId === story.project.studioVoices[speaker]?.id) await library.archive(take.audio, { name: `${speaker}: ${text}`.slice(0, 60), kind: 'voice', mood, tags: [speaker, 'ElevenLabs'] })
@@ -171,7 +179,7 @@ export const useProduction = defineStore('production', () => {
 
   return {
     loading, working, waiting, error, done, total, running, remaining, share, minutesLeft, paid, missing,
-    makeStory, makeSome,
+    makeStory, makeSome, finishAlone,
     /** New takes beside those that are there. */
     more: (segment: Segment) => makeSome(() => [segment]),
     /** Only this one, when it has no sound yet. */

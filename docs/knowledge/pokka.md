@@ -25,7 +25,8 @@ Model 1.0, q8 weights, 24 kHz. Findings come from listening tests of one play wi
 | Mood | only through the clip; no tags | a clip for each mood |
 | Pitch | nothing | `intonation.ts` afterwards |
 | Pace, drawn-out vowels | nothing | `tempo.ts` afterwards |
-| Rests | only between sentences it says one by one | `breaths`, splices |
+| Rests | a comma or full stop, loosely; 0.11 s between sentences it says one by one | `domain/prosody` afterwards |
+| Which words are drawn out | nothing | `domain/prosody` finds them in the text, `tempo.ts` stretches them |
 | Pronunciation | the spelling, or phoneme tokens | the dictionary, IPA between slashes |
 | Another reading | `seed`; `temp` hardly matters | several takes, the best is chosen |
 
@@ -45,9 +46,20 @@ Measured with speaker prints (WeSpeaker ResNet34; 1 is the same sound, two chara
 ## Pace
 
 - There is no setting for the speed (its manual says so too). The manual says that it copies the pace of the clip, but a clip slowed down to 0.85 or 0.7 gave lines of the same length.
-- What helps: finished lines are slowed down to 115 words a minute for the narrator and 135 for the others (`easySpeed`), sentences that Pokka said one by one rest 0.45 or 0.35 s (`breaths`; rare, 2 of 103 lines, because short sentences are said in one go), and among the takes the calmer one is preferred.
+- What helps: finished lines are slowed down to 115 words a minute for the narrator and 135 for the others (`easySpeed`), takes of earlier versions, whose words have no times, rest at least where Pokka said sentences one by one (`breaths`), and among the takes the calmer one is preferred.
 - The temperature (0.05 to 0.4) changed neither the pace nor how far the pitch wanders from seed to seed (about 1.8 semitones).
 - It often starts in the middle of the first letter, without any silence before it: 38 of 135 lines. A silence after the clip or more steps at the end changed nothing. Takes that begin cleanly are preferred (`abruptness`).
+
+## Rests and drawn-out words
+
+Measured on 174 lines of one play (1530 borders between words, times from TinyASR):
+
+- Pokka hardly rests at the marks of a text. The middle silence was 0.10 s at «،», 0.16 at «.», 0.12 at «!», 0.10 at «؟» and 0.13 at «…»; under 0.12 s at 57 % of the commas and 35 % of the full stops. Somebody who reads to children rests 0.3 to 1.05 s between phrases ([Yang 2007](https://www.isca-archive.org/interspeech_2007/yang07e_interspeech.pdf)).
+- `scoreOf` says from the text alone where to rest, how long, and what to draw out; `phrasingOf` places that on a take by the words that were heard. Both know nothing of the page.
+- A silence may only be made longer where the voice stops by itself. Putting one in at the quietest place near a border cut a word in two in about 16 of 174 lines («کوچولوی» became «کوچک چلوی»), because the recogniser tells a word up to half a second late. With silences of 0.09 s and more only, the recogniser read the lines as well as before (0.982 against 0.984), and 141 rests got longer, 48 shorter. 17 of 202 ends of sentences had no silence at all: such takes are chosen less (`missed`).
+- With longer rests the words themselves need less slowing down.
+- The lengths of the rests are starting values from the literature and have not been judged by a listener yet.
+- «خیییلی» is sent as «خیلی» and stretched afterwards: the model never sees the repeated letters.
 
 ## Questions
 
