@@ -26,6 +26,7 @@ export const useSameVoice = defineStore('sameVoice', () => {
   const pronunciation = usePronunciation()
   /** What the dialog is about; nothing while it is closed. */
   const subject = shallowRef<{ character: string; mood: Mood; made: Project }>()
+  let running: (typeof subject)['value']
   const busy = ref('')
   const error = ref('')
   const offers = shallowRef<VoiceSample[]>([])
@@ -38,7 +39,8 @@ export const useSameVoice = defineStore('sameVoice', () => {
   const hired = computed(() => (original.value?.source === 'elevenlabs' && subject.value ? story.project.studioVoices[subject.value.character]?.id : undefined))
 
   function open(character: string, mood: Mood) {
-    if (busy.value) return
+    // The one that is being made is shown again.
+    if (busy.value) return void (subject.value = running)
     subject.value = { character, mood, made: story.project }
     offers.value = []
     error.value = ''
@@ -63,6 +65,7 @@ export const useSameVoice = defineStore('sameVoice', () => {
     const [wanted, clip] = [subject.value, original.value]
     if (!wanted || !clip || busy.value) return
     error.value = ''
+    running = wanted
     const act = async () => {
       const id = hired.value ?? (await copyOf(clip, longer))
       busy.value = 'بازی کردن جمله'

@@ -9,6 +9,7 @@ import { seconds } from '@/domain/audio/signal'
 import { sampleFor } from '@/domain/casting/casting'
 import { decode } from '@/infrastructure/audio/codec'
 import { fa } from '../digits'
+import { keepEnter } from '../enter'
 import { MOOD_ICONS } from '../moodIcons'
 import { useProduction } from '../stores/production'
 import { useSameVoice } from '../stores/sameVoice'
@@ -80,7 +81,7 @@ async function accept(offer: VoiceSample, remake = false) {
 
 <template>
   <dialog ref="dialog" aria-labelledby="same-voice" @cancel.prevent="voice.close()">
-    <form v-if="voice.subject" @submit.prevent="voice.make(text, longer?.sound)">
+    <form v-if="voice.subject" @submit.prevent="voice.make(text, longer?.sound)" @keydown.enter="keepEnter">
       <header><h2 id="same-voice">همین صدا، با لحن دیگر</h2><button type="button" class="icon" aria-label="بستن" title="بستن (Esc)" @click="voice.close()"><X :size="20" aria-hidden="true" /></button></header>
       <div v-if="voice.original" class="row"><PlayButton :id="voice.original.id" :sound="voice.original.audio" label="شنیدن صدای الان" /><p><b>{{ voice.subject.character }}</b><br /><span class="quiet">ElevenLabs همین صدا را با لحن تازه بازی می‌کند و Pokka از روی آن حرف می‌زند.</span></p></div>
       <p v-else class="warn">اول یک نمونهٔ معمولی برای این نقش بگذار.</p>

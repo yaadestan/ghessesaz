@@ -11,9 +11,12 @@ export class DonatedVoices implements SoundSource {
 
   async search({ page }: Parameters<SoundSource['search']>[0], signal: AbortSignal): Promise<FoundSound[]> {
     // The list is asked for every time the program starts: a volunteer may have taken a voice back.
-    this.files ??= this.list(signal)
+    // The next search waits for the same list, so giving up this one does not stop it.
+    this.files ??= this.list()
     this.files.catch(() => (this.files = undefined))
-    return (await this.files).slice(page * PAGE, (page + 1) * PAGE).map((path) => {
+    const files = await this.files
+    signal.throwIfAborted()
+    return files.slice(page * PAGE, (page + 1) * PAGE).map((path) => {
       const name = path.slice(FOLDER.length + 1).replace('_enhanced.wav', '')
       return {
         id: `kyutai-${name}`,
@@ -25,8 +28,8 @@ export class DonatedVoices implements SoundSource {
     })
   }
 
-  private async list(signal: AbortSignal): Promise<string[]> {
-    const response = await fetch(`${HOME}/api/models/${PLACE}/tree/main/${FOLDER}?limit=1000`, { signal })
+  private async list(): Promise<string[]> {
+    const response = await fetch(`${HOME}/api/models/${PLACE}/tree/main/${FOLDER}?limit=1000`)
     if (!response.ok) throw new Error(`Hugging Face: HTTP ${response.status}`)
     return ((await response.json()) as { path: string }[]).map(({ path }) => path).filter((path) => path.endsWith('_enhanced.wav'))
   }

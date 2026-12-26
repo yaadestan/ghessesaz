@@ -54,9 +54,16 @@ function decimal(whole: string, part: string): string {
   return [cardinal(Number(whole)), 'ممیز', ...part.match(/^0*(?=\d)/)![0].split('').map(() => ONES[0]!), cardinal(Number(part))].join(' ')
 }
 
+/** «سوم», «سی‌ام», «بیست و یکم» */
+const ordinal = (n: number) => (/سی$/u.test(cardinal(n)) ? `${cardinal(n)}${ZWNJ}ام` : `${cardinal(n).replace(/سه$/u, 'سو')}م`)
+const ORDINAL = /(?<![\d.٫,٬])(\d{1,12})(?:[\u200c ]?(ام|مین)|\u200c?(م))(?![\p{L}\p{M}])/gu
+const byDigits = (digits: string) => digits.split('').map((digit) => ONES[Number(digit)]!).join(' ')
+/** A telephone or a card number is said digit by digit. */
+const isCode = (digits: string) => /^0\d{2,}$|^\d{13,}$/u.test(digits)
+
 /** What the speech model should read: it has no number rules for Persian. */
 export function spokenNumbers(text: string): string {
-  return text.replace(/(?<![\d.])(\d{1,12})[.٫](\d{1,6})(?![\d]|\.\d)/g, (_, whole: string, part: string) => decimal(whole, part)).replace(/\d{1,3}(?:[,٬]\d{3})+|\d{1,12}/g, (digits) => cardinal(Number(digits.replace(/[,٬]/g, ''))))
+  return text.replace(ORDINAL, (_, digits: string, long = '') => ordinal(Number(digits)) + (long === 'مین' ? 'ین' : '')).replace(/(?<![\d.])(\d{1,12})[.٫](\d{1,6})(?![\d]|\.\d)/g, (_, whole: string, part: string) => decimal(whole, part)).replace(/\d{1,3}(?:[,٬]\d{3})+|\d+/g, (digits) => isCode(digits) ? byDigits(digits) : cardinal(Number(digits.replace(/[,٬]/g, ''))))
 }
 
 /** The same for all ways to write one name: with a space, a half-space or none, and with letters of another keyboard. */

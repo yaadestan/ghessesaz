@@ -27,7 +27,7 @@ const problem = ref('')
 
 async function open(id: string) {
   await story.open(id)
-  emit('desk')
+  if (story.project.id === id) emit('desk')
 }
 async function remove({ id, title }: ProjectSummary) {
   const what = keep.keeping ? 'از این مرورگر پاک می‌شود. نسخهٔ روی کامپیوتر در «پاک‌شده‌ها» می‌ماند.' : 'متن، صداها و برداشت‌هایش برای همیشه پاک می‌شوند.'

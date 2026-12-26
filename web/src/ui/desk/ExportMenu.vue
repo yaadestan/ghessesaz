@@ -30,7 +30,7 @@ const open = (event: MouseEvent) =>
 </script>
 
 <template>
-  <button type="button" class="export" aria-haspopup="menu" :disabled="Boolean(sound.rendering)" @click="open"><Download :size="18" aria-hidden="true" /><span>خروجی</span><ChevronDown :size="16" aria-hidden="true" /></button>
+  <button type="button" class="export" aria-label="خروجی" aria-haspopup="menu" :disabled="Boolean(sound.rendering)" @click="open"><Download :size="18" aria-hidden="true" /><span>خروجی</span><ChevronDown :size="16" aria-hidden="true" /></button>
 </template>
 
 <style scoped>

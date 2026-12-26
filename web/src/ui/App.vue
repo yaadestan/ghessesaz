@@ -11,6 +11,7 @@ import ThemeButton from './components/ThemeButton.vue'
 import DeskPage from './desk/DeskPage.vue'
 import GuidePage from './GuidePage.vue'
 import HomePage from './home/HomePage.vue'
+import LibraryDialog from './library/LibraryDialog.vue'
 import LibraryPage from './library/LibraryPage.vue'
 import ContextMenu from './menu/ContextMenu.vue'
 import { usePlayer } from './player'
@@ -75,7 +76,7 @@ onMounted(async () => {
     <header class="booth">
       <button type="button" class="brand" @click="show('home')"><PumpkinMark :singing="Boolean(playing)" />قصه‌ساز</button>
       <nav aria-label="بخش‌ها">
-        <button v-for="([name, icon], id) in PLACES" :key="id" type="button" class="bare" :aria-current="page === id ? 'page' : undefined" @click="show(id)"><component :is="icon" :size="19" aria-hidden="true" /><span>{{ name }}</span></button>
+        <button v-for="([name, icon], id) in PLACES" :key="id" type="button" class="bare" :aria-label="name" :aria-current="page === id ? 'page' : undefined" @click="show(id)"><component :is="icon" :size="19" aria-hidden="true" /><span>{{ name }}</span></button>
       </nav>
       <AgentButton />
       <ThemeButton />
@@ -100,6 +101,7 @@ onMounted(async () => {
   </div>
   <div v-if="story.problem" class="trouble warn" role="alert"><p>{{ story.problem }}</p><button type="button" @click="story.project.entries.length ? story.save() : story.openLatest()">دوباره امتحان کن</button></div>
   <NewsDialog v-if="arrived && page === 'home'" @all="show('changes')" />
+  <LibraryDialog />
   <AskDialog />
   <CleanDialog />
   <ContextMenu />

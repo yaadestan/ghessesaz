@@ -21,12 +21,14 @@ export const useCleaner = defineStore('cleaner', () => {
   const account = useAccount()
   const subject = shallowRef<Cleaning>()
   const cleaned = shallowRef<Samples>()
+  let running: Cleaning | undefined
   const busy = ref(false)
   const error = ref('')
   const cost = computed(() => (subject.value ? isolatorCost(seconds(subject.value.sound)) : 0))
 
   function open(wanted: Cleaning) {
-    if (busy.value) return
+    // What is being cleaned is shown again; it is paid for.
+    if (busy.value) return void (subject.value = running)
     subject.value = wanted
     cleaned.value = undefined
     error.value = ''
@@ -36,10 +38,12 @@ export const useCleaner = defineStore('cleaner', () => {
     const wanted = subject.value
     if (!wanted || busy.value) return
     busy.value = true
+    running = wanted
     error.value = ''
     try {
       const sound = await soundCleaner(settings.elevenLabsKey).isolate(wanted.sound)
-      if (subject.value === wanted) cleaned.value = sound
+      cleaned.value = sound
+      subject.value = wanted
     } catch (problem) {
       error.value = problem instanceof Error ? problem.message : String(problem)
     } finally {

@@ -27,6 +27,7 @@ export const useChanger = defineStore('changer', () => {
   const segment = computed(() => story.segments.find(({ id }) => id === subject.value))
   const recording = shallowRef<Samples>()
   const clean = ref(false)
+  let running = ''
   const busy = ref('')
   const error = ref('')
   const made = shallowRef<Take[]>([])
@@ -52,7 +53,8 @@ export const useChanger = defineStore('changer', () => {
   }
 
   function show(wanted: Segment, sound?: Samples) {
-    if (busy.value) return
+    // The one that is being made is shown again.
+    if (busy.value) return void (subject.value = running)
     subject.value = wanted.id
     recording.value = sound
     made.value = []
@@ -82,6 +84,7 @@ export const useChanger = defineStore('changer', () => {
     if (!now || !said || !voice.value || busy.value) return
     error.value = ''
     const { project } = story
+    running = now.id
     try {
       busy.value = 'آماده کردن تشخیص گفتار'
       await recognizer().prepare((_, size) => (busy.value = `آماده‌کردن تشخیص گفتار: ${size}`))

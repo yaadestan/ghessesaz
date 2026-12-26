@@ -7,6 +7,7 @@ import { INFLUENCES, LENGTHS, MAKER_TAGS, VERSIONS } from '@/domain/library/soun
 import AccountCredit from '../components/AccountCredit.vue'
 import SoundMakerChoice from '../components/SoundMakerChoice.vue'
 import { fa } from '../digits'
+import { keepEnter } from '../enter'
 import { synthesize } from '../services'
 import { FOLEY, type Foley } from '@/domain/synthesis/foley'
 import { useLibrary } from '../stores/library'
@@ -91,7 +92,7 @@ async function make() {
 </script>
 
 <template>
-  <form class="make" @submit.prevent="make">
+  <form class="make" @submit.prevent="make" @keydown.enter="keepEnter">
     <fieldset><legend>چه کسی بسازد؟</legend><button v-for="(title, id) in MAKERS" :key="id" type="button" class="choice" :aria-pressed="maker === id" @click="maker = id">{{ title }}</button></fieldset>
     <SoundMakerChoice v-if="maker === 'model'" />
     <fieldset><legend>چه بسازم؟</legend><button v-for="id in MAKEABLE" :key="id" type="button" class="choice" :aria-pressed="kind === id" @click="kind = id"><component :is="KIND_ICONS[id]" :size="18" aria-hidden="true" />{{ KINDS[id] }}</button></fieldset>

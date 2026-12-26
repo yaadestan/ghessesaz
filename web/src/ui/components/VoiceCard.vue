@@ -99,9 +99,13 @@ const record = (mood: Mood) =>
   })
 const upload = (mood: Mood, event: Event) =>
   guard(async () => {
-    const file = (event.target as HTMLInputElement).files?.[0]
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = '' // the same file can be chosen again
     const [character, { project }] = [props.character, story]
-    if (file) await story.addSample(newSample(character, mood, 'uploaded', await decode(await file.arrayBuffer())), undefined, project)
+    if (!file) return
+    const sound = await decode(await file.arrayBuffer()).catch(() => Promise.reject(new Error('این فایل صدا باز نشد. MP3 یا WAV بیاور.')))
+    await story.addSample(newSample(character, mood, 'uploaded', sound), undefined, project)
   })
 const gender = computed(() => story.genderOf(props.character))
 const wrong = computed(() => story.wrongGender(props.character))

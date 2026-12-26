@@ -52,12 +52,23 @@ function ofBook(files: Record<string, Uint8Array>): TextPart[] {
   })
 }
 
+/** Older Windows programs write Persian in UTF-16 or in the Arabic code page. */
+function decoded(file: Uint8Array): string {
+  if (file[0] === 0xff && file[1] === 0xfe) return new TextDecoder('utf-16le').decode(file)
+  if (file[0] === 0xfe && file[1] === 0xff) return new TextDecoder('utf-16be').decode(file)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(file)
+  } catch {
+    return new TextDecoder('windows-1256').decode(file)
+  }
+}
+
 /** The text of a plain, Word or EPUB file, in its parts. */
 export function textOf(file: Uint8Array): TextPart[] {
   const isZip = file[0] === 0x50 && file[1] === 0x4b
   if (!isZip) {
     if (strFromU8(file.subarray(0, 5), true) === '%PDF-') throw new Error('PDF ترتیب حرف‌های فارسی را نگه نمی‌دارد. فایل Word یا EPUB همین متن را بیاور، یا متنش را کپی کن.')
-    return [{ title: '', text: new TextDecoder().decode(file) }]
+    return [{ title: '', text: decoded(file) }]
   }
   const files = unzipSync(file, { filter: ({ name }) => /\.(?:xml|opf|x?html?)$/u.test(name) })
   const parts = files['word/document.xml'] ? ofWord(files) : files['META-INF/container.xml'] ? ofBook(files) : []

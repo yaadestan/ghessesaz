@@ -8,14 +8,20 @@ import SameVoiceDialog from '../components/SameVoiceDialog.vue'
 import ThemeButton from '../components/ThemeButton.vue'
 import VoiceBrowser from '../components/VoiceBrowser.vue'
 import FinishDialog from '../finish/FinishDialog.vue'
-import LibraryDialog from '../library/LibraryDialog.vue'
 import PumpkinMark from '../scene/PumpkinMark.vue'
 import { stored } from '../stored'
+import { useChanger } from '../stores/changer'
 import { useDesk, type Pane } from '../stores/desk'
+import { useImprove } from '../stores/improve'
 import { useKeep } from '../stores/keep'
+import { useRecorder } from '../stores/recorder'
 import { useReview } from '../stores/review'
+import { useSameVoice } from '../stores/sameVoice'
+import { useSound } from '../stores/sound'
 import { useStory } from '../stores/story'
+import { useVoices } from '../stores/voices'
 import SoundEditor from '../editor/SoundEditor.vue'
+import { useSoundEditor } from '../editor/soundEditor'
 import TimelinePanel from '../timeline/TimelinePanel.vue'
 import CastPanel from './CastPanel.vue'
 import ExportMenu from './ExportMenu.vue'
@@ -41,7 +47,20 @@ const finder = useTemplateRef<InstanceType<typeof FindDialog>>('finder')
 const ways = { home: () => emit('home'), source: () => emit('source'), guide: () => emit('guide'), shortcuts: () => dialog.value?.show(), fold }
 const press = useShortcuts({ help: ways.shortcuts, fold, find: () => finder.value?.show() })
 onMounted(() => addEventListener('keydown', press))
-onBeforeUnmount(() => removeEventListener('keydown', press))
+
+/** A story always has a name: an emptied field shows the one it had. */
+function retitle(field: HTMLInputElement) {
+  story.retitle(field.value)
+  field.value = story.project.title
+}
+
+onBeforeUnmount(() => {
+  removeEventListener('keydown', press)
+  // With the browser's back button the page goes while a dialog is open: what it was about must not stay chosen, nor the microphone on.
+  for (const open of [useImprove(), useSameVoice(), useChanger(), useVoices(), useSoundEditor()]) open.close()
+  review.open = useSound().finishing = false
+  useRecorder().drop()
+})
 
 const LEAST = 220 // pixels
 const pulling = ref(false)
@@ -58,7 +77,7 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
   <div class="desk" :data-pane="desk.pane" :style="{ '--timeline': timeline.open ? `${timeline.height}px` : 'auto' }">
     <header class="top booth">
       <button type="button" class="bare home" title="همهٔ قصه‌ها" @click="emit('home')"><PumpkinMark class="mark" /><House :size="18" aria-hidden="true" /><span>قصه‌ها</span></button>
-      <input class="title" :value="story.project.title" aria-label="نام قصه" title="نام قصه" @change="story.retitle(($event.target as HTMLInputElement).value)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
+      <input class="title" :value="story.project.title" aria-label="نام قصه" title="نام قصه" @change="retitle($event.target as HTMLInputElement)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
       <span v-if="keep.keeping && keep.state === 'failed'" class="warn unsaved" role="alert" :title="keep.problem">روی کامپیوتر ذخیره نشد</span>
       <span v-else class="quiet saved" role="status">{{ story.saving ? 'در حال ذخیره…' : keep.keeping && keep.state === 'saved' ? 'روی این کامپیوتر ذخیره شد' : 'ذخیره شد' }}</span>
       <span class="space" />
@@ -90,7 +109,6 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
     <ChangerDialog />
     <VoiceBrowser />
     <FinishDialog />
-    <LibraryDialog />
     <SoundEditor />
   </div>
 </template>

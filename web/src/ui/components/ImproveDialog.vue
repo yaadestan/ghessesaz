@@ -5,6 +5,7 @@ import { REASONS } from '@/domain/production/improve'
 import { plainText } from '@/domain/story/delivery'
 import { inkOf } from '../colours'
 import { fa } from '../digits'
+import { keepEnter } from '../enter'
 import { useImprove } from '../stores/improve'
 import { useSettings } from '../stores/settings'
 import { useStory } from '../stores/story'
@@ -30,7 +31,7 @@ watch(() => improve.open, async (open) => {
 
 <template>
   <dialog ref="dialog" aria-labelledby="improve" @cancel.prevent="improve.close()">
-    <form v-if="improve.open" @submit.prevent="improve.run()">
+    <form v-if="improve.open" @submit.prevent="improve.run()" @keydown.enter="keepEnter">
       <header><h2 id="improve">بهتر کردن با ElevenLabs</h2><button type="button" class="icon" aria-label="بستن" title="بستن (Esc)" @click="improve.close()"><X :size="20" aria-hidden="true" /></button></header>
       <p class="quiet">قصه را Pokka رایگان می‌گوید. فقط جمله‌هایی که تیک دارند را ElevenLabs با همان صدای نقش بازی می‌کند؛ برداشتش کنار برداشت‌های Pokka می‌ماند و با «برگرداندن» (Ctrl+Z) به قبلی برمی‌گردی.</p>
       <StudioKey v-if="!settings.elevenLabsKey.trim()" />

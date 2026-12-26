@@ -6,7 +6,7 @@ export type PerformerName = 'pokka' | 'elevenlabs'
  * and an IPA spelling between slashes after a word says how that word sounds: «کرم /keɾm/».
  */
 const TAG = /\[[^\]]*\]/gu
-const SOUND_OF_WORD = /([\p{L}\p{M}\u200c]+)\s*(\/[^/\s\u0600-\u06ff]+\/)/gu
+const SOUND_OF_WORD = /(?<![\p{L}\p{M}\u200c])([\p{L}\p{M}\u200c]+)\s*(\/[^/\s\u0600-\u06ff]+\/)/gu
 
 export const hasNotes = (text: string) => text !== plainText(text)
 

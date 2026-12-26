@@ -1,15 +1,15 @@
 import { normalizeCharacters } from '../text/persian'
-import { attribute, sameCharacter, saysSomething, subjectOf } from './attribution'
+import { attribute, moodOfClause, sameCharacter, saysSomething, subjectOf } from './attribution'
 import { plainText } from './delivery'
 import { moodFromDirection, moodFromSpeech, type Mood } from './mood'
 import { isNote } from './notes'
-import { bareLine, hasBullet, SPOKEN } from './scriptForm'
-import { isForActors, stageDirection } from './stageDirection'
+import { bareLine, CHAPTER, hasBullet, SCENE, SPOKEN, TITLED } from './scriptForm'
+import { isForActors, stageDirection, withoutAsides } from './stageDirection'
 import { NARRATOR, type Entry } from './story'
 
 const TAG = /\[([^\]]*)\]/gu
 const PAUSE = /^~\s*(\d+(?:\.\d+)?)?$/u
-const CUE = /^\*\s*([^|]+?)\s*(?:\|\s*(\d+(?:\.\d+)?)\s*)?(?:\|\s*(.+))?$/u
+const CUE = /^\*\s*([^|]*?\p{L}[^|]*?)\s*(?:\|\s*(\d+(?:\.\d+)?)\s*)?(?:\|\s*(.+))?$/u
 const AMBIENCE = /^&\s*([^|]*?)\s*(?:\|\s*(.+))?$/u
 /** A first line of a few words without any punctuation is the story's name, not its first sentence. */
 const TITLE = /^[\p{L}\p{M}\u200c ]{2,40}$/u
@@ -29,11 +29,38 @@ const withoutTags = (text: string) => text.replace(TAG, (tag: string, inside: st
 
 const linesOf = (source: string) => normalizeCharacters(source).split('\n')
 
+const count = (text: string, sign: string) => text.split(sign).length - 1
+const isOpen = (text: string) => count(text, '«') > count(text, '»')
+const LONGEST_QUOTE = 12 // lines
+/** Lines that belong together: a quote that goes on in the next line, and «علی گفت:» with what he says under it. */
+function joined(lines: readonly string[]): string[] {
+  const made: string[] = []
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i]!
+    if (/:\s*(?:\*\*)?\s*$/u.test(line) && saysSomething(line)) {
+      const next = lines[i + 1]?.trim() ? i + 1 : i + 2
+      if (/^\s*[«“"]/u.test(lines[next] ?? '') || hasBullet(lines[next] ?? '')) line = `${line.trimEnd()} ${bareLine(lines[(i = next)]!)}`
+    }
+    if (isOpen(line)) {
+      let whole = line
+      for (let to = i + 1; to < Math.min(lines.length, i + LONGEST_QUOTE) && lines[to]!.trim() && !SPOKEN.test(bareLine(lines[to]!)); to++) {
+        whole += ` ${lines[to]!.trim()}`
+        if (isOpen(whole)) continue
+        line = whole
+        i = to
+        break
+      }
+    }
+    made.push(line)
+  }
+  return made
+}
+
 /** Not inside «۱٫۵» and «۱۰:۳۰». */
 const SENTENCE_END = /(?<=[!?؟])\s|[…؛\n]|[.:](?!(?<=\p{Nd}.)\p{Nd})/u
 /** A name for the story: its title, or the beginning of its first sentence. */
 export function titleOf(source: string): string | undefined {
-  const first = linesOf(source).map((line) => bareLine(line).replace(/^[#\s`]+/u, '')).find((line) => line && !isNote(line) && !/^[~*&]/u.test(line) && !stageDirection(line) && !isForActors(line))
+  const first = linesOf(source).map((line) => bareLine(line).replace(/^[#\s`]+/u, '')).find((line) => line && !isNote(line) && !/^[~*&]/u.test(line) && !stageDirection(line) && !SCENE.test(line) && !isForActors(line))
   if (!first) return undefined
   const sentence = (SPOKEN.exec(first)?.[3] ?? first).replace(TAG, ' ').replace(/[«»“”"]/gu, '').trim().split(SENTENCE_END)[0]!.trim()
   if (sentence.length <= LONGEST_TITLE) return sentence || undefined
@@ -60,7 +87,7 @@ export function parseScript(source: string, newId: () => string): Entry[] {
     })
   }
 
-  const written = linesOf(source)
+  const written = joined(linesOf(source))
   const all = written.map(bareLine)
   const lines = all.filter(Boolean)
   const first = all.findIndex(Boolean)
@@ -70,7 +97,7 @@ export function parseScript(source: string, newId: () => string): Entry[] {
   const isName = (name: string, direction?: string) => !saysSomething(name) && (direction !== undefined || !name.includes(' ') || known.includes(name) || before.get(name)!.length > 1)
 
   for (const line of lines) {
-    if (/^(?:#|```)/u.test(line) || isNote(line) || isForActors(line)) continue
+    if (/^(?:#|```)/u.test(line) || isNote(line) || SCENE.test(line) || TITLED.test(line) || isForActors(line)) continue
     const pause = PAUSE.exec(line)
     if (pause) {
       entries.push({ kind: 'pause', id: newId(), seconds: Number(pause[1] ?? DEFAULT_SECONDS.pause) })
@@ -92,11 +119,11 @@ export function parseScript(source: string, newId: () => string): Entry[] {
       continue
     }
     const named = SPOKEN.exec(line)
-    if (named && (!/^[«“"]/u.test(named[3]!) || isName(named[1]!.trim(), named[2]))) {
+    if (named && !CHAPTER.test(named[1]!.trim()) && (!/^[«“"]/u.test(named[3]!) || isName(named[1]!.trim(), named[2]))) {
       const [, name, direction = '', rest] = named as unknown as [string, string, string | undefined, string]
       const quote = QUOTED.exec(rest.trim())
-      const words = (quote?.[1] ?? quote?.[2] ?? quote?.[3] ?? rest).trim()
-      const mood = moodOfTags(words)
+      const { text: words, mood: aside } = withoutAsides((quote?.[1] ?? quote?.[2] ?? quote?.[3] ?? rest).trim())
+      const mood = moodOfTags(words) ?? aside
       if (saysSomething(name)) {
         // «پیرزن با ترس گفت: کمک!» without quotation marks
         const subject = subjectOf(name)
@@ -104,7 +131,7 @@ export function parseScript(source: string, newId: () => string): Entry[] {
         if (!known.includes(speaker)) known.push(speaker)
         recent.push(speaker)
         speak(NARRATOR, 'neutral', `${name}:`, true)
-        speak(speaker, moodFromDirection(name) ?? mood ?? moodFromSpeech(words) ?? 'neutral', words, subject !== undefined)
+        speak(speaker, moodOfClause(name, [speaker, ...known]) ?? mood ?? moodFromSpeech(words) ?? 'neutral', words, subject !== undefined)
         continue
       }
       const speaker = sameCharacter(name.trim(), known)
@@ -113,8 +140,9 @@ export function parseScript(source: string, newId: () => string): Entry[] {
       speak(speaker, moodFromDirection(direction) ?? mood ?? guessed ?? 'neutral', words, true)
       continue
     }
-    const mood = moodOfTags(line)
-    for (const said of attribute(withoutTags(line), known, recent)) speak(said.speaker, mood ?? said.mood, said.text, said.certain)
+    const { text, mood: aside } = withoutAsides(line)
+    const mood = moodOfTags(text) ?? aside
+    for (const said of attribute(withoutTags(text), known, recent)) speak(said.speaker, mood ?? said.mood, said.text, said.certain)
   }
   return entries
 }

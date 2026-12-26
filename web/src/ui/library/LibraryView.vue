@@ -20,6 +20,7 @@ import AssetDetails from './AssetDetails.vue'
 import FoundSounds from './FoundSounds.vue'
 import MakeSound from './MakeSound.vue'
 import { KIND_ICONS } from './kinds'
+import { removeAsked } from './removeAsked'
 
 /** All sounds of the user in one place: search, sort, tag, and look for new ones on the internet. The studio opens the same view to fill a place in a story. */
 const library = useLibrary()
@@ -66,7 +67,7 @@ function menu(event: Event, asset: Asset) {
     { items: [...when(library.wish && !many, { name: 'همین را بگذار', icon: LibraryBig, run: () => library.use(asset) }), { name: asset.favourite ? 'دیگر برگزیده نباشد' : 'برگزیده', icon: Star, run: () => library.edit(ids, () => ({ favourite: !asset.favourite })) },
       ...when(!many, { name: 'تغییر نام', icon: PencilLine, keys: 'F2', run: () => rename(asset) })] },
     { title: 'برای چیست؟', items: KIND_IDS.map((id) => ({ name: KINDS[id], icon: KIND_ICONS[id], checked: !many && asset.kind === id, run: () => library.edit(ids, () => ({ kind: id })) })) },
-    { items: when(chosen.value.every(library.isOwn), { name: 'پاک کن', icon: Trash2, bad: true, run: () => library.remove(ids) }) },
+    { items: when(chosen.value.every(library.isOwn), { name: 'پاک کن', icon: Trash2, bad: true, run: () => removeAsked(library, chosen.value) }) },
   ])
 }
 async function rename(asset: Asset) {

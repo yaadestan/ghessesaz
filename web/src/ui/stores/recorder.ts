@@ -49,10 +49,11 @@ export const useRecorder = defineStore('recorder', () => {
   /** Starts, and ends what was started. */
   const toggle = (segment: Segment) => (waiting ? undefined : recording.value ? finish() : start(segment))
   // Nobody sees the button that ends it any more.
-  watch(() => story.project.id, () => {
+  function drop() {
     recording.value = ''
     microphone.drop()
-  })
+  }
+  watch(() => story.project.id, drop)
 
-  return { recording, error, toggle }
+  return { recording, error, toggle, drop }
 })

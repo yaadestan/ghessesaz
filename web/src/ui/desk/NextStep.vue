@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Check, Square } from '@lucide/vue'
+import { ref } from 'vue'
 import MakingStatus from '../components/MakingStatus.vue'
 import ProgressLine from '../components/ProgressLine.vue'
 import { useCasting } from '../stores/casting'
@@ -14,6 +15,11 @@ const production = useProduction()
 const casting = useCasting()
 const sound = useSound()
 const story = useStory()
+const failed = ref('')
+async function renew() {
+  failed.value = ''
+  await story.renewReadyVoices(true).catch(() => (failed.value = 'صدای تازه باز نشد. اینترنت را نگاه کن و دوباره بزن.'))
+}
 </script>
 
 <template>
@@ -34,8 +40,9 @@ const story = useStory()
     </template>
     <div v-if="story.fresherVoices.length && !production.running" class="fresher" role="status">
       <p>صدای آمادهٔ {{ story.fresherVoices.join('، ') }} در این نسخه تمیزتر شده است. اگر عوضش کنی، حرف‌هایشان دوباره ساخته می‌شود.</p>
-      <button type="button" @click="story.renewReadyVoices(true)">صدای تازه را بگیر</button>
+      <button type="button" @click="renew">صدای تازه را بگیر</button>
       <button type="button" class="bare" @click="story.keepVoices()">همین خوب است</button>
+      <p v-if="failed" class="warn" role="alert">{{ failed }}</p>
     </div>
     <p v-if="!production.running && (production.error || casting.error || sound.error)" class="warn" role="alert">{{ production.error || casting.error || sound.error }}</p>
   </div>

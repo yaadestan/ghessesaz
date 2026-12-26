@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { seconds } from '@/domain/audio/signal'
 import { plainText } from '@/domain/story/delivery'
 import { fa } from '../digits'
+import { keepEnter } from '../enter'
 import { useChanger } from '../stores/changer'
 import { useSettings } from '../stores/settings'
 import { useStory } from '../stores/story'
@@ -37,7 +38,7 @@ function bring(event: Event) {
 
 <template>
   <dialog ref="dialog" aria-labelledby="changer" @cancel.prevent="changer.close()">
-    <form v-if="changer.segment" @submit.prevent="changer.run()">
+    <form v-if="changer.segment" @submit.prevent="changer.run()" @keydown.enter="keepEnter">
       <header><h2 id="changer">بازی خودت، با صدای {{ changer.segment.speaker }}</h2><button type="button" class="icon" aria-label="بستن" title="بستن (Esc)" @click="changer.close()"><X :size="20" aria-hidden="true" /></button></header>
       <p>این جمله را با همان حسی که می‌خواهی بگو. ElevenLabs (Voice Changer) لحن و سرعت تو را نگه می‌دارد و فقط صدا را عوض می‌کند.</p>
       <p class="line">«{{ plainText(changer.segment.text) }}»</p>

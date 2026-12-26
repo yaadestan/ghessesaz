@@ -7,6 +7,7 @@ import { menu, type Item, type Section } from './menu'
 const EDGE = 8 // pixels
 const box = useTemplateRef<HTMLElement>('box')
 const inner = shallowRef<{ title: string; sections: Section[]; opener: string }>()
+const host = shallowRef<HTMLElement | string>('body')
 const place = ref({ left: '0', top: '0' })
 /** The ring around the chosen item is for the keyboard; a mouse sees where it is. */
 const keyed = ref(false)
@@ -34,6 +35,8 @@ watch(menu, async (wanted) => {
   keyed.value = Boolean(wanted?.keyed)
   await nextTick()
   if (!wanted) return
+  host.value = [...document.querySelectorAll<HTMLElement>('dialog[open]')].at(-1) ?? 'body'
+  await nextTick()
   box.value!.showPopover()
   await settle()
 })
@@ -83,23 +86,26 @@ function press(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="box" popover class="context" role="menu" :aria-label="inner?.title ?? menu?.title" :class="{ keyed }" :style="{ ...place, '--voice': menu?.ink || undefined }" @toggle="closed" @keydown="press" @contextmenu.prevent>
-    <button v-if="inner" type="button" role="menuitem" class="back" @click="back"><ChevronRight :size="18" aria-hidden="true" />{{ inner.title }}</button>
-    <p v-else-if="menu" class="title"><b class="voice">{{ heading.who }}</b><span v-if="heading.what">{{ heading.what }}</span></p>
-    <div v-for="(section, i) in sections" :key="`${inner?.title}${i}`" role="group" :aria-label="section.title" :class="{ row: section.row }">
-      <p v-if="section.title" class="quiet">{{ section.title }}</p>
-      <button v-for="item in section.items" :key="item.name" type="button" :role="item.checked === undefined ? 'menuitem' : 'menuitemradio'" :aria-checked="item.checked" :aria-haspopup="item.sections ? 'menu' : undefined"
-        :aria-label="section.row ? item.name : undefined" :title="section.row ? item.name : undefined" :data-name="item.name" :data-opens="item.sections ? 1 : undefined" :disabled="item.disabled" :class="{ warn: item.bad }" @click="choose(item)">
-        <component :is="item.icon" v-if="item.icon" :size="18" aria-hidden="true" /><span v-else-if="!section.row" class="blank" />
-        <template v-if="!section.row">
-          <span class="name">{{ item.name }}</span>
-          <kbd v-if="item.keys" dir="ltr">{{ item.keys }}</kbd>
-          <Check v-if="item.checked" :size="18" aria-hidden="true" />
-          <ChevronLeft v-if="item.sections" class="more" :size="18" aria-hidden="true" />
-        </template>
-      </button>
+  <!-- What is outside an open dialog cannot be clicked. -->
+  <Teleport :to="host">
+    <div ref="box" popover class="context" role="menu" :aria-label="inner?.title ?? menu?.title" :class="{ keyed }" :style="{ ...place, '--voice': menu?.ink || undefined }" @toggle="closed" @keydown="press" @contextmenu.prevent>
+      <button v-if="inner" type="button" role="menuitem" class="back" @click="back"><ChevronRight :size="18" aria-hidden="true" />{{ inner.title }}</button>
+      <p v-else-if="menu" class="title"><b class="voice">{{ heading.who }}</b><span v-if="heading.what">{{ heading.what }}</span></p>
+      <div v-for="(section, i) in sections" :key="`${inner?.title}${i}`" role="group" :aria-label="section.title" :class="{ row: section.row }">
+        <p v-if="section.title" class="quiet">{{ section.title }}</p>
+        <button v-for="item in section.items" :key="item.name" type="button" :role="item.checked === undefined ? 'menuitem' : 'menuitemradio'" :aria-checked="item.checked" :aria-haspopup="item.sections ? 'menu' : undefined"
+          :aria-label="section.row ? item.name : undefined" :title="section.row ? item.name : undefined" :data-name="item.name" :data-opens="item.sections ? 1 : undefined" :disabled="item.disabled" :class="{ warn: item.bad }" @click="choose(item)">
+          <component :is="item.icon" v-if="item.icon" :size="18" aria-hidden="true" /><span v-else-if="!section.row" class="blank" />
+          <template v-if="!section.row">
+            <span class="name">{{ item.name }}</span>
+            <kbd v-if="item.keys" dir="ltr">{{ item.keys }}</kbd>
+            <Check v-if="item.checked" :size="18" aria-hidden="true" />
+            <ChevronLeft v-if="item.sections" class="more" :size="18" aria-hidden="true" />
+          </template>
+        </button>
+      </div>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <style scoped>

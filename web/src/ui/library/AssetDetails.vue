@@ -5,12 +5,12 @@ import { isFree, KIND_IDS, KINDS, type Asset, type Kind } from '@/domain/library
 import { cardLine, type VoiceCard } from '@/domain/library/voiceCard'
 import { MOOD_IDS, MOODS, type Mood } from '@/domain/story/mood'
 import { wav } from '@/infrastructure/audio/codec'
-import { confirmed } from '../ask'
 import { fa } from '../digits'
 import { download } from '../download'
 import { useCleaner } from '../stores/cleaner'
 import { useLibrary } from '../stores/library'
 import TagsInput from './TagsInput.vue'
+import { removeAsked } from './removeAsked'
 
 /** What is known about the chosen sounds, to be put in order. With several of them, a change is made to all. */
 const props = defineProps<{ chosen: readonly Asset[]; known: readonly string[] }>()
@@ -31,10 +31,7 @@ function retag(tags: string[]) {
   const gone = shared.value.filter((tag) => !tags.includes(tag))
   return library.edit(ids.value, (asset) => ({ tags: [...new Set([...asset.tags.filter((tag) => !gone.includes(tag)), ...tags])] }))
 }
-async function remove() {
-  const what = own.value.length === 1 ? `«${own.value[0]!.name}»` : `${fa(own.value.length)} صدا`
-  if (await confirmed(`${what} از کتابخانه پاک شود؟`, 'پاک کن', 'در قصه‌هایی که از آن استفاده کرده‌ای می‌ماند.')) await library.remove(own.value.map(({ id }) => id))
-}
+const remove = () => removeAsked(library, own.value)
 /** The clean one is kept beside the one that was there. */
 const clean = async (asset: Asset) =>
   cleaner.open({

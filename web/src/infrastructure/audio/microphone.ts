@@ -19,9 +19,12 @@ export class Microphone {
   }
 
   async stop(): Promise<Samples> {
-    const stopped = new Promise((resolve) => this.recorder.addEventListener('stop', resolve, { once: true }))
-    this.recorder.stop()
-    await stopped
+    // It has ended by itself when the microphone was unplugged.
+    if (this.recorder.state !== 'inactive') {
+      const stopped = new Promise((resolve) => this.recorder.addEventListener('stop', resolve, { once: true }))
+      this.recorder.stop()
+      await stopped
+    }
     for (const track of this.stream.getTracks()) track.stop()
     return decode(await new Blob(this.parts).arrayBuffer())
   }

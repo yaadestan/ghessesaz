@@ -3,6 +3,7 @@ import { BookAudio, BookOpenText, Clapperboard, FileAudio, FileMusic, ImageUp, S
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { LOUDNESS, type Finish, type Loudness } from '@/application/project'
 import { canMakeAudiobook } from '@/infrastructure/audio/m4b'
+import { keepEnter } from '../enter'
 import { useSound } from '../stores/sound'
 import { useStory } from '../stores/story'
 import type { Shape } from '@/infrastructure/video/storyVideo'
@@ -53,7 +54,7 @@ function save(format: 'mp3' | 'm4b' | 'wav' | 'page' | 'video', shape?: Shape) {
 
 <template>
   <dialog ref="dialog" aria-labelledby="finish" @cancel.prevent="sound.finishing = false">
-    <form v-if="sound.finishing" @submit.prevent="save('mp3')">
+    <form v-if="sound.finishing" @submit.prevent="save('mp3')" @keydown.enter="keepEnter">
       <header><h2 id="finish">فایل قصه</h2><button type="button" class="icon" aria-label="بستن" title="بستن (Esc)" @click="sound.finishing = false"><X :size="20" aria-hidden="true" /></button></header>
       <div class="about">
         <figure>

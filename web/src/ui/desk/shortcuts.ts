@@ -101,21 +101,25 @@ export function useShortcuts(view: { help(): void; fold(): void; find(): void })
     'Shift+Slash': view.help,
   }
   MOOD_IDS.forEach((mood, i) => (KEYS[`Digit${i + 1}`] = () => line() && isSpeech(line()!) && story.editEntry(line()!.id, { mood })))
+  /** What is being written is a part of the story only once the field is left. */
+  function written() {
+    const field = document.activeElement as HTMLElement | null
+    if (field?.matches(LETTERS)) field.blur()
+  }
   /** These work while writing too. */
   const ALWAYS: Record<string, () => unknown> = {
     'Ctrl+KeyZ': story.undo,
     'Ctrl+Shift+KeyZ': story.redo,
     'Ctrl+KeyY': story.redo,
     'Ctrl+KeyF': view.find,
-    'Ctrl+KeyD': () => line() && story.duplicate(line()!.id),
+    'Ctrl+KeyD': () => (written(), line() && story.duplicate(line()!.id)),
     'Ctrl+KeyK': () => line() && isSpeech(line()!) && desk.correct(),
     'Ctrl+Enter': () => {
-      // What is being written is a part of the story only once the field is left.
-      if ((document.activeElement as HTMLElement | null)?.matches(LETTERS)) (document.activeElement as HTMLElement).blur()
+      written()
       return next.value?.run()
     },
-    'Alt+ArrowUp': () => line() && story.shiftEntry(line()!.id, -1),
-    'Alt+ArrowDown': () => line() && story.shiftEntry(line()!.id, 1),
+    'Alt+ArrowUp': () => (written(), line()) && story.shiftEntry(line()!.id, -1),
+    'Alt+ArrowDown': () => (written(), line()) && story.shiftEntry(line()!.id, 1),
   }
 
   return function press(event: KeyboardEvent) {
@@ -123,9 +127,9 @@ export function useShortcuts(view: { help(): void; fold(): void; find(): void })
     const target = event.target as HTMLElement
     const writing = Boolean(target.closest(LETTERS))
     const keys = `${event.ctrlKey || event.metaKey ? 'Ctrl+' : ''}${event.altKey ? 'Alt+' : ''}${event.shiftKey ? 'Shift+' : ''}${event.code}`
-    // Letters that are being written are undone by the browser itself.
+    // Letters that are being written are undone, and brought back, by the browser itself.
     const now = line()
-    if (writing && keys.endsWith('KeyZ') && !(target.matches('[role="textbox"]') && now && isSpeech(now) && target.textContent === now.text)) return
+    if (writing && /Key[ZY]$/u.test(keys) && !(target.matches('[role="textbox"]') && now && isSpeech(now) && target.textContent === now.text)) return
     if (target.closest(FIELDS) && !FROM_FIELDS.includes(keys)) return
     const act = ALWAYS[keys] ?? (writing ? undefined : KEYS[keys])
     if (!act) return

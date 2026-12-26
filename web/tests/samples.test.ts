@@ -128,7 +128,7 @@ describe('the review of an answer', () => {
   })
   it('refuses an answer that is no script', () => expect(flaws('حتماً! این هم قصه.')).toEqual(['The answer is not in the script format']))
   it('finds what the program would misunderstand', () => {
-    expect(flaws('صحنهٔ اول\nگرگ (گرسنه): بیا.\nپیرزن (ترسیده): وای! OK\nگرگ: [laughs آهای')).toEqual([
+    expect(flaws('این هم نمایش‌نامه\nصحنهٔ اول\nگرگ (گرسنه): بیا.\nپیرزن (ترسیده): وای! OK\nگرگ: [laughs آهای')).toEqual([
       'These lines have none of the allowed forms',
       'The mood in these lines is not one of معمولی، خوشحال، هیجان‌زده، غمگین، ترسیده، عصبانی، آرام و زمزمه',
       'Afraid and sad lines must use «…» and no «!»',
