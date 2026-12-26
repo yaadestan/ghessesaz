@@ -14,7 +14,7 @@ export interface Rest {
   seconds: number
   /** The writer did not ask for it: it is only made where the voice already gives way. */
   soft?: boolean
-  /** The end of a sentence, where the voice has to come to rest. */
+  /** The end of a sentence, where the voice has to come to rest. A short call, «وای!», may run into what follows. */
   full?: boolean
 }
 export interface Stretch {
@@ -40,10 +40,10 @@ const LETTER = 0.3 // of its length that a word gets for each letter too many
 const WORD = /[\p{L}\p{M}\p{N}‌/]+/gu
 
 export function scoreOf(text: string, { mood = 'neutral', teller = false, rests: scale = 1 }: Manner = {}): Score {
-  const full = withBreaths(text)
-  const found = [...full.matchAll(WORD)]
+  const spaced = withBreaths(text)
+  const found = [...spaced.matchAll(WORD)]
   const words = found.map(([word]) => word)
-  const marks = found.map(({ index, 0: word }, i) => full.slice(index + word.length, found[i + 1]?.index ?? full.length))
+  const marks = found.map(({ index, 0: word }, i) => spaced.slice(index + word.length, found[i + 1]?.index ?? spaced.length))
   // The commas that were added are those that the text itself does not have.
   const written = [...text.matchAll(WORD)].map(({ index, 0: word }, i, all) => text.slice(index + word.length, all[i + 1]?.index ?? text.length))
   const factor = REST_OF[mood] * (teller ? 1 : OTHERS) * scale
@@ -68,10 +68,11 @@ export function scoreOf(text: string, { mood = 'neutral', teller = false, rests:
     if (next === undefined) return
     const ends = /[.!؟?…]/u.test(mark)
     const seconds = ends || /[،؛:,;–—]/u.test(mark) ? restAt(mark, word, next, sentence) : 0
+    const full = ends && !isShortCall(mark, sentence)
     if (ends) sentence = 0
     if (!seconds) return
     const soft = !/[^\s«»"()]/u.test(written[i] ?? '')
-    rests.push({ after: i, seconds: seconds * factor, ...(soft && { soft }), ...(ends && { full: true }) })
+    rests.push({ after: i, seconds: seconds * factor, ...(soft && { soft }), ...(full && { full }) })
   })
   return { words, rests, stretches }
 
@@ -79,7 +80,7 @@ export function scoreOf(text: string, { mood = 'neutral', teller = false, rests:
     if (isTurn(next)) return SECONDS.turn
     if (mark.includes('…')) return SECONDS.trailing
     if (/[؟?]/u.test(mark)) return teller ? SECONDS.question : SECONDS.sentence
-    if (mark.includes('!') && length <= 2) return SECONDS.call
+    if (isShortCall(mark, length)) return SECONDS.call
     if (/[.!]/u.test(mark)) return SECONDS.sentence
     if (/[:؛;–—]/u.test(mark)) return SECONDS.colon
     if (word === next) return SECONDS.again
@@ -87,6 +88,8 @@ export function scoreOf(text: string, { mood = 'neutral', teller = false, rests:
     return SECONDS.comma
   }
 }
+
+const isShortCall = (mark: string, length: number) => mark.includes('!') && !/[؟?…]/u.test(mark) && length <= 2
 
 /** Seconds between two lines: what was said last and what comes now decide how long. */
 export function restBetween(before: string, now: string, same: boolean): number {

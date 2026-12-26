@@ -94,6 +94,7 @@ describe('on a sound', () => {
     const splices = splicesFor(phrasingOf(score, sound, [heard[0]!, { text: 'آمد', start: 2.2, end: 2.3 }]))
     expect(seconds(shape(sound, { splices }).sound)).toBeCloseTo(1.7, 1)
   })
+  it('lets a short call run into what follows', () => expect(scoreOf('وای! سلام همسایه. خوبی؟').rests.map(({ full }) => Boolean(full))).toEqual([false, true]))
   it('never cuts into a voice that goes on, but tells of it', () => expect(phrasingOf(score, tone(200, 1.4), heard)).toEqual({ rests: [], paces: [], missed: 1 }))
 
   const segment: Segment = { id: 'a', speaker: 'راوی', mood: 'neutral', text, lineIds: ['a'] }
