@@ -4,6 +4,7 @@ import { newSample } from '@/application/castVoices'
 import { chosenTakes, newProject, soundOfTake, summaryOf, type Project, type ProjectSummary, type StudioVoice } from '@/application/project'
 import type { Samples } from '@/domain/audio/signal'
 import { uncast } from '@/domain/casting/casting'
+import { genderHeard, guessGender, type Gender } from '@/domain/casting/gender'
 import { stockCast, type StockVoice } from '@/domain/casting/stockVoices'
 import { briefFor } from '@/domain/casting/voiceBrief'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
@@ -31,7 +32,7 @@ function plain<T>(value: T): T {
 }
 
 /** What can be undone. Takes are not: making them costs time or money, so none is thrown away by going back. */
-const UNDOABLE = ['title', 'entries', 'notes', 'samples', 'cueSounds', 'pins', 'wishes', 'edits', 'tracks', 'intro', 'music', 'outro', 'credits', 'finish', 'performer'] as const satisfies readonly (keyof Project)[]
+const UNDOABLE = ['title', 'entries', 'notes', 'genders', 'samples', 'cueSounds', 'pins', 'wishes', 'edits', 'tracks', 'intro', 'music', 'outro', 'credits', 'finish', 'performer'] as const satisfies readonly (keyof Project)[]
 type Undoable = Pick<Project, (typeof UNDOABLE)[number]>
 const DEPTH = 100
 
@@ -224,11 +225,13 @@ export const useStory = defineStore('story', () => {
     if (voice) project.value.studioVoices = { ...others, [to]: voice }
     const { [from]: track, ...tracks } = project.value.tracks
     const { [from]: note, ...voices } = project.value.notes.voices
+    const { [from]: gender, ...genders } = project.value.genders ?? {}
     return change({
       entries: renameCharacter(project.value.entries, from, to),
       ...(note && { notes: { ...project.value.notes, voices: { [to]: note, ...voices } } }),
       samples: project.value.samples.map((sample) => (sample.character === from ? { ...sample, character: to } : sample)),
       ...(track && { tracks: { ...tracks, [to]: track } }),
+      ...(gender && { genders: { ...genders, [to]: gender } }),
     })
   }
 
@@ -244,11 +247,38 @@ export const useStory = defineStore('story', () => {
   const withSample = (samples: readonly VoiceSample[], sample: VoiceSample) => [...samples.filter((s) => s.character !== sample.character || s.mood !== sample.mood), sample]
   const addSample = (sample: VoiceSample, credit?: Credit) => change({ samples: withSample(project.value.samples, sample), ...credited(sample.id, credit) })
 
+  /** Man or woman: as the user said, else as the script, the name or the story tells. */
+  const guessed = computed(() => {
+    const story = project.value.entries.map((entry) => (isSpeech(entry) ? entry.text : '')).join('\n')
+    return new Map(characters.value.map((name) => [name, guessGender(name, project.value.notes.voices[name]?.description, story)]))
+  })
+  const genderOf = (character: string): Gender | undefined => project.value.genders?.[character] ?? guessed.value.get(character)
+  /** The gender that the calm clip sounds like, when it is not the character's: a woman who speaks for قنبر. */
+  function wrongGender(character: string): Gender | undefined {
+    const wanted = genderOf(character)
+    const clip = project.value.samples.find((sample) => sample.character === character && sample.mood === 'neutral')
+    if (!wanted || !clip) return undefined
+    const heard = genderHeard(clip.audio, project.value.tracks[character]?.effects?.pitch)
+    return heard === wanted ? undefined : heard
+  }
+  const readyVoiceFor = (character: string) => stockCast(characters.value, genderOf).get(character)!
+  /** Another ready voice, of the right gender, in place of all clips of the character. */
+  const castReady = async (character: string) => recast(character, [{ sample: await stockSample(character, readyVoiceFor(character)) }], undefined)
+  /** A ready voice that does not suit changes at once; the user's own clips stay. */
+  async function setGender(character: string, gender: Gender) {
+    const genders = { ...project.value.genders, [character]: gender }
+    await change({ genders })
+    const clip = project.value.samples.find((sample) => sample.character === character && sample.mood === 'neutral')
+    if (clip?.source !== 'bundled' || !wrongGender(character)) return
+    const sample = await stockSample(character, readyVoiceFor(character))
+    if (genderOf(character) === gender) await change({ samples: withSample(project.value.samples, sample) })
+  }
+
   /** A ready voice of the program, as the character's calm clip. */
   const stockSample = async (character: string, voice: StockVoice) => newSample(character, 'neutral', 'bundled', await stockClip(voice))
 
   const castWithStockVoices = async () => {
-    const cast = stockCast(characters.value)
+    const cast = stockCast(characters.value, genderOf)
     const made = await Promise.all(silentCharacters.value.map((character) => stockSample(character, cast.get(character)!)))
     await change({ samples: made.reduce(withSample, project.value.samples) })
   }
@@ -332,7 +362,7 @@ export const useStory = defineStore('story', () => {
   const moodsUsed = (character: string): Mood[] => [...new Set<Mood>(['neutral', ...moodsOf(project.value.entries, character)])]
 
   /** What to say in a clip, and what its voice is like: as the script wants it, else as the program would. */
-  const briefOf = (character: string, mood: Mood) => briefFor(character, mood, project.value.notes.voices[character])
+  const briefOf = (character: string, mood: Mood) => briefFor(character, mood, project.value.notes.voices[character], genderOf(character))
 
   return {
     project, shelf, saving, characters, segments, guesses, misread, silentCharacters, chosen,
@@ -341,6 +371,6 @@ export const useStory = defineStore('story', () => {
     undo: () => travel(past, future),
     redo: () => travel(future, past),
     change, asOne, stockSample, save, open, openLatest, refresh, restore, remove, retitle, analyse, begin, insert, split, carve, pauseAt, duplicate, editEntry, sayHere, removeEntry, moveEntry, shiftEntry, rename, fixMisread,
-    addSample, recast, castWithStockVoices, removeSample, setCueSound, setMusic, forgetMusicNotes, setTakes, setStudioVoice, setSettled, addOwnTake, pin, pinAll, dropTake, dropTakes, reject, setMood, heard, wish, performBy, moodsUsed, briefOf,
+    genderOf, wrongGender, castReady, setGender, addSample, recast, castWithStockVoices, removeSample, setCueSound, setMusic, forgetMusicNotes, setTakes, setStudioVoice, setSettled, addOwnTake, pin, pinAll, dropTake, dropTakes, reject, setMood, heard, wish, performBy, moodsUsed, briefOf,
   }
 })

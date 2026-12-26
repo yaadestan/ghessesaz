@@ -2,6 +2,7 @@
 import { AudioLines, CircleCheck, Eraser, FileUp, LibraryBig, Mic, RefreshCw, Sparkles, Square, Trash2 } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { newSample } from '@/application/castVoices'
+import { GENDERS, type Gender } from '@/domain/casting/gender'
 import { readable } from '@/domain/casting/voiceBrief'
 import { isStranger, problemsOf, type SampleProblem, type SampleSource, type VoiceSample } from '@/domain/casting/voiceSample'
 import { MOOD_IDS, MOODS, type Mood } from '@/domain/story/mood'
@@ -94,12 +95,23 @@ const upload = (mood: Mood, event: Event) =>
     const file = (event.target as HTMLInputElement).files?.[0]
     if (file) await story.addSample(newSample(props.character, mood, 'uploaded', await decode(await file.arrayBuffer())))
   })
+const gender = computed(() => story.genderOf(props.character))
+const wrong = computed(() => story.wrongGender(props.character))
 const fromLibrary = (mood: Mood) => menus.voiceFromLibrary(props.character, mood)
 </script>
 
 <template>
   <article :style="{ '--voice': ink }">
     <h2>{{ character }}</h2>
+    <fieldset class="gender">
+      <legend>صدای این نقش</legend>
+      <label v-for="(name, id) in GENDERS" :key="id"><input type="radio" :name="`gender-${character}`" :checked="gender === id" @change="guard(() => story.setGender(character, id as Gender))" /> {{ name }}</label>
+      <span v-if="!story.project.genders?.[character]" class="quiet">{{ gender ? 'حدس برنامه؛ اگر اشتباه است عوضش کن' : 'از اسمش معلوم نیست؛ اگر مهم است انتخاب کن' }}</span>
+    </fieldset>
+    <div v-if="wrong && gender" class="warn wrong" role="status">
+      <p>این نقش {{ GENDERS[gender] }} است، ولی صدایش به {{ GENDERS[wrong] }} می‌خورد.</p>
+      <button type="button" @click="guard(() => story.castReady(character))">صدای آمادهٔ {{ GENDERS[gender] }} بگذار</button>
+    </div>
     <KeptCharacter :character="character" />
     <p v-if="story.project.studioVoices[character]?.name" class="quiet">صدای ElevenLabs: <bdi>{{ story.project.studioVoices[character]!.name }}</bdi></p>
     <button type="button" class="more" @click="voices.open(character)"><AudioLines :size="18" aria-hidden="true" />صدای آماده از ElevenLabs…</button>
@@ -157,6 +169,10 @@ h2 { display: flex; align-items: center; gap: 0.6rem; color: light-dark(var(--vo
 h2::before { content: ''; inline-size: 0.8rem; block-size: 0.8rem; border-radius: 50%; background: currentColor; }
 li { display: flex; gap: 1rem; padding-block: 0.75rem; }
 li + li { border-block-start: 1px solid var(--line); }
+.gender { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; border: 0; padding: 0; }
+.gender legend { float: inline-start; font-weight: 700; }
+.gender label { display: inline-flex; align-items: center; gap: 0.35rem; min-block-size: 2.75rem; cursor: pointer; }
+.wrong { display: grid; gap: 0.5rem; justify-items: start; }
 .empty { flex: none; display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 50%; border: 2px dashed var(--line); color: var(--quiet); }
 .what { display: grid; gap: 0.4rem; min-inline-size: 0; }
 .what > p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4rem; }

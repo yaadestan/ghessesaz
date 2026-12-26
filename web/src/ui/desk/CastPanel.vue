@@ -2,6 +2,7 @@
 import { AudioWaveform, MessagesSquare, EllipsisVertical, Settings2, Sparkles } from '@lucide/vue'
 import { computed } from 'vue'
 import { describedSounds } from '@/application/makeSounds'
+import { GENDERS } from '@/domain/casting/gender'
 import { sampleFor } from '@/domain/casting/casting'
 import { hasNotes } from '@/domain/story/delivery'
 import { isSpeech } from '@/domain/story/story'
@@ -32,6 +33,7 @@ const cast = computed(() =>
     ink: inkOf(name, story.characters),
     lines: story.project.entries.filter((entry) => isSpeech(entry) && entry.speaker === name).length,
     sample: sampleFor(story.project.samples, name, 'neutral'),
+    wrong: story.wrongGender(name),
     hired: Boolean(story.project.studioVoices[name]),
   })),
 )
@@ -46,12 +48,13 @@ const tagged = computed(() => !production.paid && story.project.entries.some((en
   <section class="booth" aria-labelledby="cast">
     <h2 id="cast">نقش‌ها</h2>
     <ul>
-      <li v-for="{ name, ink, lines, sample, hired } in cast" :key="name" :class="{ chosen: desk.character === name }" :style="{ '--voice': ink }" @contextmenu="openMenu($event, name, menus.characterMenu(name))">
+      <li v-for="{ name, ink, lines, sample, wrong, hired } in cast" :key="name" :class="{ chosen: desk.character === name }" :style="{ '--voice': ink }" @contextmenu="openMenu($event, name, menus.characterMenu(name))">
         <PlayButton v-if="sample" :id="sample.id" :sound="sample.audio" :label="`شنیدن صدای ${name}`" />
         <span v-else class="none" aria-hidden="true">؟</span>
         <button type="button" class="who" :aria-pressed="desk.character === name" @click="desk.show({ character: name })">
           <b class="voice">{{ name }}</b>
           <span class="quiet">{{ fa(lines) }} جمله{{ production.paid ? (hired ? '، صدا دارد' : '، صدایش هنگام ساختن انتخاب می‌شود') : sample ? '' : '، صدا ندارد' }}</span>
+          <span v-if="wrong && !production.paid" class="warn">صدایش به {{ GENDERS[wrong] }} می‌خورد</span>
         </button>
         <button type="button" class="icon" aria-haspopup="menu" :aria-label="`کارهای ${name}`" title="کارهای این نقش (یا کلیک راست)" @click="openMenu($event, name, menus.characterMenu(name))"><EllipsisVertical :size="18" aria-hidden="true" /></button>
       </li>

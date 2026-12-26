@@ -1,6 +1,7 @@
 import type { Mood } from '../story/mood'
 import type { VoiceNote } from '../story/notes'
 import { NARRATOR } from '../story/story'
+import { byDescription, named, type Gender } from './gender'
 
 /** Everything needed to make a reference clip, by a voice generator or by a person with a microphone. */
 export interface VoiceBrief extends Direction {
@@ -27,16 +28,16 @@ interface Type {
   sound: string
 }
 const TYPES: [RegExp, Type][] = [
-  [/پیرزن|مادربزرگ|ننه|بی‌?بی|خاله پیر/u, { who: 'Female, in her seventies', persona: 'loving grandmother', emotion: 'warm, playful, caring', sound: 'Clear, slightly thin aged voice. Unhurried pace' }],
-  [/پیرمرد|پدربزرگ|بابابزرگ/u, { who: 'Male, in his seventies', persona: 'kind grandfather', emotion: 'warm, calm, amused', sound: 'Slightly hoarse aged voice. Unhurried pace' }],
-  [/گرگ|خرس|دیو|غول/u, { who: 'Male, in his fifties', persona: 'big creature in an animated film', emotion: 'greedy, grumpy, a little silly', sound: 'Very deep, rough, gravelly voice. Slow and heavy pace' }],
-  [/شیر|پادشاه|شاه/u, { who: 'Male, in his fifties', persona: 'proud king in an animated film', emotion: 'self-important, grand, a little funny', sound: 'Deep, full, resonant voice. Slow, measured pace' }],
-  [/پلنگ|روباه|ملکه|پری/u, { who: 'Female, in her thirties', persona: 'clever, vain character in an animated film', emotion: 'charming, sly, playful', sound: 'Smooth, elegant voice. Relaxed, teasing pace' }],
-  [/ربات|روبات/u, { who: 'Male, in his twenties', persona: 'small friendly robot in an animated film', emotion: 'curious, cheerful, naive', sound: 'Light, crisp, slightly metallic voice with precise, even syllables. Steady pace' }],
-  [/دختر|خرگوش|موش|گنجشک|جوجه|مورچه/u, { who: 'Female, in her twenties', persona: 'animation actress as a small lively character', emotion: 'cheerful, curious, sweet', sound: 'Light, bright, high adult voice. Lively pace' }],
-  [/پسر|سنجاب/u, { who: 'Female, in her twenties', persona: 'animation actress as a cheeky lively character', emotion: 'energetic, cheeky, brave', sound: 'Bright, slightly raspy, high adult voice. Quick pace' }],
-  [/مادر|مامان|خاله|عمه|خانم/u, { who: 'Female, in her thirties', persona: 'caring mother', emotion: 'warm, kind, patient', sound: 'Soft, full, natural voice. Easy pace' }],
-  [/پدر|بابا|عمو|دایی|آقا/u, { who: 'Male, in his forties', persona: 'friendly father', emotion: 'warm, kind, amused', sound: 'Rounded, natural baritone voice. Easy pace' }],
+  [named('پیرزن|مادر\\s?بزرگ|ننه|بی‌?بی|خاله پیر'), { who: 'Female, in her seventies', persona: 'loving grandmother', emotion: 'warm, playful, caring', sound: 'Clear, slightly thin aged voice. Unhurried pace' }],
+  [named('پیرمرد|پدر\\s?بزرگ|بابا\\s?بزرگ'), { who: 'Male, in his seventies', persona: 'kind grandfather', emotion: 'warm, calm, amused', sound: 'Slightly hoarse aged voice. Unhurried pace' }],
+  [named('گرگ|خرس|دیو|غول'), { who: 'Male, in his fifties', persona: 'big creature in an animated film', emotion: 'greedy, grumpy, a little silly', sound: 'Very deep, rough, gravelly voice. Slow and heavy pace' }],
+  [named('شیر|پادشاه|شاه'), { who: 'Male, in his fifties', persona: 'proud king in an animated film', emotion: 'self-important, grand, a little funny', sound: 'Deep, full, resonant voice. Slow, measured pace' }],
+  [named('پلنگ|روباه|ملکه|پری'), { who: 'Female, in her thirties', persona: 'clever, vain character in an animated film', emotion: 'charming, sly, playful', sound: 'Smooth, elegant voice. Relaxed, teasing pace' }],
+  [named('ربات|روبات'), { who: 'Male, in his twenties', persona: 'small friendly robot in an animated film', emotion: 'curious, cheerful, naive', sound: 'Light, crisp, slightly metallic voice with precise, even syllables. Steady pace' }],
+  [named('دختر|خرگوش|موش|گنجشک|جوجه|مورچه'), { who: 'Female, in her twenties', persona: 'animation actress as a small lively character', emotion: 'cheerful, curious, sweet', sound: 'Light, bright, high adult voice. Lively pace' }],
+  [named('پسر|سنجاب'), { who: 'Female, in her twenties', persona: 'animation actress as a cheeky lively character', emotion: 'energetic, cheeky, brave', sound: 'Bright, slightly raspy, high adult voice. Quick pace' }],
+  [named('مادر|مامان|خاله|عمه|خانم'), { who: 'Female, in her thirties', persona: 'caring mother', emotion: 'warm, kind, patient', sound: 'Soft, full, natural voice. Easy pace' }],
+  [named('پدر|بابا|عمو|دایی|آقا'), { who: 'Male, in his forties', persona: 'friendly father', emotion: 'warm, kind, amused', sound: 'Rounded, natural baritone voice. Easy pace' }],
 ]
 const STORYTELLER: Type = { who: 'Female, in her thirties', persona: 'storyteller of a radio show for families', emotion: 'warm, inviting, gently playful', sound: 'Clear, full, close voice. Unhurried pace with natural pauses' }
 const ANYBODY: Type = { who: 'Adult', persona: 'friendly character in an animated film', emotion: 'warm, lively', sound: 'Clear, distinctive voice. Natural pace' }
@@ -66,15 +67,21 @@ const NARRATION: Record<'neutral', { script: string; stability: number }> = {
   neutral: { script: '[warmly] یکی بود، یکی نبود. توی یه ده کوچیک، کنار یه جنگل بزرگ، یه خونه‌ی نقلی بود.', stability: 0.5 },
 }
 
-export function describeVoice(character: string): string {
-  const { who, persona, emotion, sound } = character === NARRATOR ? STORYTELLER : (TYPES.find(([name]) => name.test(character))?.[1] ?? ANYBODY)
+const WHO: Record<Gender, string> = { man: 'Adult male', woman: 'Adult female' }
+
+/** The gender counts more than what the name seems to be: «شیر» may be a lioness. */
+export function describeVoice(character: string, gender?: Gender): string {
+  const type = character === NARRATOR ? STORYTELLER : TYPES.find(([name]) => name.test(character))?.[1]
+  const fits = type && (!gender || byDescription(type.who) === gender)
+  const { who, persona, emotion, sound } = fits ? type : { ...(character === NARRATOR ? STORYTELLER : ANYBODY), ...(gender && { who: WHO[gender] }) }
   return `${NATIVE} ${who}. ${RECORDING} Persona: ${persona}. Emotion: ${emotion}. ${sound}.`
 }
 
 /** The script's own notes come before the program's guesses. */
-export function briefFor(character: string, mood: Mood, note?: VoiceNote): VoiceBrief {
+export function briefFor(character: string, mood: Mood, note?: VoiceNote, gender?: Gender): VoiceBrief {
   const line = note?.lines[mood] ? directed(note.lines[mood], mood) : character === NARRATOR && mood === 'neutral' ? NARRATION.neutral : SCRIPTS[mood]
-  return { description: note?.description ? `${NATIVE} ${note.description.replace(/[.\s]+$/u, '')}. ${RECORDING}` : describeVoice(character), ...line }
+  const described = note?.description && (!gender || (byDescription(note.description) ?? gender) === gender) ? note.description : ''
+  return { description: described ? `${NATIVE} ${described.replace(/[.\s]+$/u, '')}. ${RECORDING}` : describeVoice(character, gender), ...line }
 }
 
 /** A line of the story with the delivery that its mood's clip has, unless it starts with a tag of its own, and what the user wants besides. */

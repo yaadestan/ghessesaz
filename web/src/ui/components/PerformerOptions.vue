@@ -25,7 +25,7 @@ const place = computed<Place>({
   <div class="options">
     <fieldset :disabled="production.running">
       <legend>چه کسی اجرا کند؟</legend>
-      <label><input v-model="place" type="radio" value="browser" /> Pokka در همین مرورگر (رایگان، بار اول ۴۹۰ مگابایت دانلود)</label>
+      <label><input v-model="place" type="radio" value="browser" /> Pokka در همین مرورگر (رایگان، بار اول حدود ۵۳۰ مگابایت دانلود)</label>
       <label><input v-model="place" type="radio" value="engine" :disabled="!settings.engineFound" /> Pokka روی کامپیوتر {{ settings.engineFound ? '(رایگان، روشن است)' : '(روشن نیست)' }}</label>
       <label><input v-model="place" type="radio" value="elevenlabs" /> ElevenLabs، کل قصه (با کلید و اعتبار خودت)</label>
     </fieldset>

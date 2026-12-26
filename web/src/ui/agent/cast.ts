@@ -1,6 +1,7 @@
 /** Voices: ready, kept and uploaded clips, effects, and what ElevenLabs makes, which costs money. */
 import { newSample } from '@/application/castVoices'
 import { sampleFor, uncast } from '@/domain/casting/casting'
+import type { Gender } from '@/domain/casting/gender'
 import { STOCK_VOICE_IDS, STOCK_VOICES, type StockVoice } from '@/domain/casting/stockVoices'
 import { isStranger, problemsOf } from '@/domain/casting/voiceSample'
 import { seconds } from '@/domain/audio/signal'
@@ -35,6 +36,8 @@ function castOf(name: string) {
   const unused = story.project.samples.filter((sample) => sample.character === name && !used.includes(sample.mood)).map(({ mood }) => mood)
   return {
     name,
+    gender: story.genderOf(name) ?? 'unknown',
+    ...(story.wrongGender(name) && { calm_clip_sounds_like_a: story.wrongGender(name) }),
     moods: used.map((mood) => {
       const sample = sampleFor(story.project.samples, name, mood)
       if (!sample) return { mood, clip: 'MISSING' }
@@ -69,7 +72,7 @@ export const castTools = {
     }
   },
 
-  async cast_set(args: { character: string; ready_voice?: StockVoice | 'auto'; kept_character?: string; clip_path?: string; library_id?: string; mood?: string; remove_mood?: boolean; keep_as?: string; effects?: object; preset?: string; speed?: number; steady?: boolean }, { files }: Context) {
+  async cast_set(args: { character: string; gender?: Gender; ready_voice?: StockVoice | 'auto'; kept_character?: string; clip_path?: string; library_id?: string; mood?: string; remove_mood?: boolean; keep_as?: string; effects?: object; preset?: string; speed?: number; steady?: boolean }, { files }: Context) {
     const story = sameStory()
     const studio = useStudio()
     const troupe = useTroupe()
@@ -85,6 +88,10 @@ export const castTools = {
     known(character)
     let done = false
     let note: string | undefined
+    if (args.gender) {
+      await story.setGender(character, args.gender)
+      done = true
+    }
     if (ready_voice) {
       if (ready_voice === 'auto') throw new Refusal('ready_voice "auto" goes with character "*".')
       await story.recast(character, [{ sample: await story.stockSample(character, ready_voice) }], undefined)

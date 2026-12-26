@@ -1,5 +1,6 @@
 import { median, RATE, type Samples } from '@/domain/audio/signal'
 import { creditLine, type Credit } from '@/domain/library/asset'
+import type { Gender } from '@/domain/casting/gender'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
 import { combined } from '@/domain/production/effects'
 import { commonPitch, polished } from '@/domain/production/polish'
@@ -36,6 +37,8 @@ export interface Project extends ProjectSummary {
   entries: Entry[]
   /** How the script wants its voices and its music. */
   notes: Notes
+  /** Whether a man or a woman plays a character, where the user said so. */
+  genders?: Record<string, Gender>
   samples: VoiceSample[]
   /** What the speech model speaks from in place of a clip, by the clip: see settleVoices.ts. */
   settled?: Record<string, Samples>

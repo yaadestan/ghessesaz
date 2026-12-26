@@ -162,9 +162,10 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     name: 'cast_set', title: 'Cast voices', fa: 'به نقش‌ها صدا می‌دهد', files: { clip_path: 'audio' },
-    description: 'Gives a character its voice or changes how all its lines sound. Free. Give one of ready_voice, kept_character, clip_path, library_id, remove_mood, keep_as, or effects/preset/speed/steady.',
+    description: 'Gives a character its voice or changes how all its lines sound. Free. Give one of gender, ready_voice, kept_character, clip_path, library_id, remove_mood, keep_as, or effects/preset/speed/steady.',
     inputSchema: object({
       character: text('The name as in the script; "*" with ready_voice "auto" casts everybody without a voice.'),
+      gender: one(['man', 'woman'], 'Whether a man or a woman speaks, when the guess in cast_read is wrong or unknown. A ready voice that does not fit is replaced.'),
       ready_voice: one([...STOCK_VOICE_IDS, 'auto'], 'A ready synthetic voice as its calm clip; it replaces the other clips of the character.'),
       kept_character: text('A kept character from cast_read, with all its moods.'),
       clip_path: text('Absolute path of an audio file (3 to 5 s of clean speech) as the reference clip of a mood. Only use a voice the user has permission for.'),
