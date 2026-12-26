@@ -63,7 +63,7 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
       <span v-else class="quiet saved" role="status">{{ story.saving ? 'در حال ذخیره…' : keep.keeping && keep.state === 'saved' ? 'روی این کامپیوتر ذخیره شد' : 'ذخیره شد' }}</span>
       <span class="space" />
       <button type="button" class="find" title="جمله‌ها، نقش‌ها و همهٔ کارها (Ctrl + F)" @click="finder?.show()"><Search :size="18" aria-hidden="true" /><span>جست‌وجو</span></button>
-      <button type="button" class="find" title="جمله‌هایی که بهتر است بشنوی، و مکث‌ها (V)" :disabled="!story.chosen.size" @click="review.open = true"><SearchCheck :size="18" aria-hidden="true" /><span>مرور</span></button>
+      <button type="button" class="find review" title="جمله‌هایی که بهتر است بشنوی، و مکث‌ها (V)" :disabled="!story.chosen.size" @click="review.open = true"><SearchCheck :size="18" aria-hidden="true" /><span>مرور</span></button>
       <button type="button" class="icon" :disabled="!story.canUndo" aria-label="برگرداندن" title="برگرداندن (Ctrl + Z)" @click="story.undo()"><Undo2 :size="20" aria-hidden="true" /></button>
       <button type="button" class="icon" :disabled="!story.canRedo" aria-label="انجام دوباره" title="انجام دوباره (Ctrl + Y)" @click="story.redo()"><Redo2 :size="20" aria-hidden="true" /></button>
       <button type="button" class="icon wide" aria-label="میان‌برهای کیبورد" title="میان‌برهای کیبورد (?)" @click="dialog?.show()"><Keyboard :size="20" aria-hidden="true" /></button>
@@ -105,6 +105,9 @@ const resize = (to: number) => (timeline.value.height = Math.round(Math.max(LEAS
 .saved, .unsaved { font-size: 0.8125rem; white-space: nowrap; }
 .space { flex: 1; }
 @media (max-width: 83.99rem) { .find span { display: none; } }
+@media (max-width: 61.99rem) { .saved, .home span { display: none; } .title { flex: 0 1 auto; } }
+/* The search finds it too, and it is offered when the story is made. */
+@media (max-width: 30rem) { .review { display: none; } .find { padding-inline: 0.75rem; border-color: transparent; background: none; } }
 .cast { grid-area: cast; border-inline-end: 1px solid var(--line); }
 .script { grid-area: script; }
 .subject { grid-area: subject; min-inline-size: 0; border-inline-start: 1px solid var(--line); }

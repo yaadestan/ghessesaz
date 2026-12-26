@@ -150,7 +150,8 @@ onMounted(async () => {
   addEventListener('focus', readFolder)
   // A question that the library cannot answer goes to the internet at once.
   if (library.wish && query.value && !shown.value.length) place.value = 'online'
-  field.value?.focus({ preventScroll: true })
+  // On a phone this would bring up the keyboard over the sounds.
+  if (!matchMedia('(pointer: coarse)').matches) field.value?.focus({ preventScroll: true })
 })
 onBeforeUnmount(() => {
   stop()
@@ -229,7 +230,7 @@ onBeforeUnmount(() => {
 .search { flex: 1 1 16rem; display: flex; align-items: center; gap: 0.6rem; padding-inline: 0.9rem; border: 1.5px solid var(--line); border-radius: 0.6rem; background: var(--field); }
 .search:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .search input { flex: 1; min-inline-size: 0; min-block-size: 2.8rem; border: 0; outline: none; background: none; font-size: 1.125rem; }
-.where { display: flex; gap: 0.35rem; }
+.where { display: flex; gap: 0.35rem; white-space: nowrap; }
 aside { grid-area: aside; display: grid; align-content: start; gap: 1.25rem; overflow-y: auto; scrollbar-width: thin; padding: 3px; }
 .kinds { display: grid; gap: 0.2rem; }
 .kinds button { justify-content: start; }
@@ -268,4 +269,10 @@ li:hover i { background: var(--surface); }
   .side { inline-size: auto; }
   .main { overflow: visible; }
 }
+@media (max-width: 30rem) {
+  .where { flex: 1; }
+  .where button { flex: auto; padding-inline: 0.5rem; }
+  .where svg { display: none; }
+}
+@media (pointer: coarse) { .cloud button { min-block-size: 2.75rem; } }
 </style>

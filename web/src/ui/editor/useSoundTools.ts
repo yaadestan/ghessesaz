@@ -61,4 +61,3 @@ export function useSoundTools(idOf: () => string | undefined) {
     reset: () => id.value && studio.reset(id.value),
   }
 }
-export type SoundTools = ReturnType<typeof useSoundTools>

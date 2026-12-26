@@ -33,6 +33,7 @@ import { IndexedDbAssets } from '@/infrastructure/storage/indexedDbAssets'
 import { ElevenLabsRecognizer } from '@/infrastructure/studio/elevenLabsRecognizer'
 import { TinyAsrRecognizer } from '@/infrastructure/recognition/tinyAsrRecognizer'
 import { BrowserSpeechModel } from '@/infrastructure/speech/browserSpeechModel'
+import { IndexedDbVoiceMemory } from '@/infrastructure/storage/indexedDbVoiceMemory'
 import { IndexedDbRepository } from '@/infrastructure/storage/indexedDbRepository'
 import { browserLinks } from '@/infrastructure/storage/browserLinks'
 import { ElevenLabsSounds } from '@/infrastructure/studio/elevenLabsSounds'
@@ -49,6 +50,7 @@ const SPEECH: Record<SpeechPlace, () => SpeechModel> = {
 
 const stories = new IndexedDbRepository(undefined, () => alert('قصه‌ساز در یک برگهٔ دیگر هم باز است. آن را ببند تا قصه‌هایت این‌جا باز شوند.'))
 const assets = new IndexedDbAssets()
+const voiceMemory = new IndexedDbVoiceMemory()
 
 /** Copies to the folder of the engine whatever is saved through the two below. */
 export const keeper = new DiskKeeper(new EngineShelf(), browserLinks, stories, assets)
@@ -79,7 +81,7 @@ export function speechModel(place: SpeechPlace): SpeechModel {
   models.set(place, model)
   return model
 }
-export const voiceSettler = (place: SpeechPlace, ear: VoiceEar) => new VoiceSettler(speechModel(place), recognizer(), ear)
+export const voiceSettler = (place: SpeechPlace, ear: VoiceEar) => new VoiceSettler(speechModel(place), recognizer(), ear, voiceMemory)
 export const clipPerformer = (place: SpeechPlace, own: () => Dictionaries): Performer => new ClipPerformer(speechModel(place), () => dictionaryOf('pokka', own()))
 
 export const assistantAt = (address: string, key: string, model: string): Assistant => new ChatAssistant(address, key.trim(), model)

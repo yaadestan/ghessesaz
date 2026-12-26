@@ -236,9 +236,11 @@ const placeMenu = (event: MouseEvent) => openMenu(event, 'تایم‌لاین', 
 .held { cursor: grabbing; opacity: 0.9; }
 .label { display: block; padding-inline: 0.4rem; overflow: hidden; background: color-mix(in srgb, var(--voice) 14%, transparent); font-size: 0.75rem; font-weight: 700; line-height: 1.25rem; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
 .label svg { display: inline; margin-inline-end: 0.2rem; vertical-align: -0.15rem; color: var(--accent); }
-.muted { opacity: 0.35; }
+.muted > :not(.label) { opacity: 0.35; }
+.muted .label { text-decoration: line-through; }
 .busy { animation: work 0.8s ease-in-out infinite alternate; }
-@keyframes work { to { opacity: 0.45; } }
+/* The words stay readable: only the edge moves. */
+@keyframes work { to { box-shadow: inset 0 0 0 3px var(--saffron); } }
 .start, .end { position: absolute; inset-block: 0; inline-size: 9px; background: var(--ink); opacity: 0.55; cursor: ew-resize; }
 .start:hover, .end:hover { opacity: 1; }
 .start { left: 0; }
@@ -259,5 +261,5 @@ u.comes, u.goes { inset-block-start: 1.3rem; inline-size: 12px; block-size: 12px
 .needle svg { position: sticky; inset-block-start: 0.1rem; inline-size: 1.4rem; margin-inline-start: calc(1px - 0.7rem); }
 @media (pointer: coarse) { .timeline:not(.tall) { --lane: 4.5rem; } }
 @media (max-width: 47.99rem) { .timeline { --heads: 5.8rem; --lane: 4.5rem; } }
-@media (prefers-reduced-motion: reduce) { .busy { animation: none; opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .busy { animation: none; box-shadow: inset 0 0 0 3px var(--saffron); } }
 </style>

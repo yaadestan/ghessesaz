@@ -83,7 +83,7 @@ const when = new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'long', h
             <button type="button" class="icon" aria-haspopup="menu" :aria-label="`کارهای «${item.title}»`" @click="menu($event, item)"><EllipsisVertical :size="18" aria-hidden="true" /></button>
           </li>
         </ul>
-        <p v-else class="quiet">هر قصه‌ای بسازی همین‌جا، در همین مرورگر می‌ماند.</p>
+        <p v-else class="quiet">هر قصه‌ای بسازی همین‌جا، در همین {{ keep.keeping ? 'کامپیوتر' : 'مرورگر' }} می‌ماند.</p>
       </section>
 
       <section class="panel" aria-labelledby="samples">

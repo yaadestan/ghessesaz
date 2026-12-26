@@ -57,6 +57,7 @@ function drop() {
 section { display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; min-inline-size: 0; background: var(--ground); }
 .scroll { overflow-y: auto; padding: clamp(0.5rem, 1.5vw, 1.25rem); scrollbar-width: thin; }
 .paper { max-inline-size: 54rem; margin-inline: auto; padding: clamp(0.5rem, 2vw, 1.5rem); border-radius: 0.25rem; background: var(--surface); }
+header button { flex: none; white-space: nowrap; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-inline: 0.75rem; }
 h1 { font-size: clamp(1.5rem, 2.4vw, 2.1rem); }
 .held { opacity: 0.4; }

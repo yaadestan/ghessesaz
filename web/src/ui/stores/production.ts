@@ -83,9 +83,8 @@ export const useProduction = defineStore('production', () => {
       loading.value = { what: `صدای ${clip.character} (${MOODS[clip.mood]}) تا همه‌جا یک نفر بماند`, share: 0 }
       const calm = clipOf(project, clip.character, 'neutral')
       const sound = await settler.settle(clip, calm && calm !== clip ? { clip: calm.audio, settled: spokenFrom(project, calm) } : undefined, signal, (share) => (loading.value = { ...loading.value!, share }))
-      if (signal.aborted) return
-      // Where nothing better was found, the clip itself stays, and it is not looked for again.
-      await story.setSettled(clip, sound ?? clip.audio, project)
+      if (!sound) return
+      await story.setSettled(clip, sound, project)
     }
   }
   async function work(segments: () => readonly Segment[]) {

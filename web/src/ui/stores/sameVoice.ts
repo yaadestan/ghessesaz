@@ -8,7 +8,7 @@ import { directed, readable } from '@/domain/casting/voiceBrief'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
 import type { Mood } from '@/domain/story/mood'
 import type { Samples } from '@/domain/audio/signal'
-import { toInt16 } from '@/infrastructure/audio/codec'
+import { fingerprint } from '@/infrastructure/audio/fingerprint'
 import { recognizer, studioCasting } from '../services'
 import { stored } from '../stored'
 import { usePronunciation } from './pronunciation'
@@ -16,7 +16,7 @@ import { useSettings } from './settings'
 import { useStory } from './story'
 import { useTroupe } from './troupe'
 
-const fingerprint = async (sound: Samples) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', toInt16(sound))).slice(0, 12), (byte) => byte.toString(16).padStart(2, '0')).join('')
+const nameOf = async (sound: Samples) => (await fingerprint(sound)).slice(0, 24)
 
 /** A clip in another mood by the voice that a character already has: ElevenLabs copies the voice and acts the mood, and Pokka speaks from the clip. */
 export const useSameVoice = defineStore('sameVoice', () => {
@@ -48,7 +48,7 @@ export const useSameVoice = defineStore('sameVoice', () => {
   const casting = () => studioCasting(settings.elevenLabsKey, pronunciation.own)
   /** The voice of the studio that is a copy of this clip; it is made the first time. */
   async function copyOf(clip: VoiceSample, longer?: Samples, onStep: (what: string) => void = (what) => (busy.value = what)): Promise<string> {
-    const key = await fingerprint(clip.audio)
+    const key = await nameOf(clip.audio)
     if (copies.value[key] && !longer) return copies.value[key]
     onStep(longer ? 'فرستادن ضبط به ElevenLabs' : 'آماده کردن چند جمله با همین صدا، تا ElevenLabs آن را خوب بشناسد')
     const recording = longer ?? (await recordingOf(clip, Object.values(story.project.takes).flat(), (text) => pronunciation.say(text, [], clip)))
@@ -56,7 +56,7 @@ export const useSameVoice = defineStore('sameVoice', () => {
     return (copies.value[key] = await casting().copy(clip.character, recording))
   }
   /** The user removed the copy from their account. */
-  const forgetCopy = async (clip: VoiceSample) => void delete copies.value[await fingerprint(clip.audio)]
+  const forgetCopy = async (clip: VoiceSample) => void delete copies.value[await nameOf(clip.audio)]
 
   /** One more offer. `longer` is a longer recording of the same voice, if the user has one. */
   async function make(text: string, longer?: Samples) {

@@ -2,6 +2,7 @@ import { fewAtATime } from '@/application/keepOnDisk'
 import type { DiskShelf, Kept, KeptKind } from '@/application/ports'
 import type { Samples } from '@/domain/audio/signal'
 import { fromInt16, toInt16 } from '../audio/codec'
+import { fingerprint } from '../audio/fingerprint'
 import { statusOf } from './engineApi'
 
 const NEEDED = 4
@@ -17,8 +18,6 @@ async function call(path: string, init?: RequestInit, allowed?: number): Promise
 
 const at = (kind: KeptKind, id: string, query: Record<string, string> = {}) => `/${kind}/document?${new URLSearchParams({ id, ...query })}`
 const json = (method: string, body: string): RequestInit => ({ method, headers: { 'content-type': 'application/json' }, body })
-
-const hex = async (bytes: Int16Array<ArrayBuffer>) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 
 /** The folder of the local engine. A sound is named by its content, so that it is written once. */
 export class EngineShelf implements DiskShelf {
@@ -38,7 +37,7 @@ export class EngineShelf implements DiskShelf {
     const byName = new Map<string, Samples>()
     const names: string[] = []
     for (const sound of sounds) {
-      const name = this.names.get(sound) ?? (await hex(toInt16(sound)))
+      const name = this.names.get(sound) ?? (await fingerprint(sound))
       this.names.set(sound, name)
       byName.set(name, sound)
       names.push(name)

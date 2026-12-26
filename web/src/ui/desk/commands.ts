@@ -46,7 +46,7 @@ export function useCommands(ways: Ways) {
     )
 
   const everywhere = (): Item[] => [
-    ...when(next.value, { name: next.value?.action ?? '', icon: next.value?.icon ?? Hammer, keys: 'Ctrl Enter', run: () => next.value?.run() }),
+    ...when(next.value && !production.running, { name: next.value?.action ?? '', icon: next.value?.icon ?? Hammer, keys: 'Ctrl Enter', run: () => next.value?.run() }),
     { name: 'مرور قصه: جمله‌های مشکوک', icon: SearchCheck, keys: 'V', run: () => (review.open = true) },
     ...when(!production.paid && !production.running && production.remaining.length, { name: 'همه را خودت تا آخر بساز', icon: WandSparkles, run: production.finishAlone }),
     { name: 'پخش و مکث قصه', icon: Play, keys: 'Space', disabled: sound.isSilent, run: sound.toggle },

@@ -56,6 +56,7 @@ function begin() {
 </template>
 
 <style scoped>
+.dictionary { overflow: clip; }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; padding: 1rem 1.25rem; }
 .head form, .who { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .head form { flex: 0 1 26rem; }

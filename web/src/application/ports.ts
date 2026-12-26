@@ -31,6 +31,18 @@ export interface VoicePrinter {
   print(sound: Samples): Promise<VoicePrint>
 }
 
+/** What the settled voice was looked for with; the same search has the same answer. */
+export interface VoiceSearch {
+  sounds: readonly Samples[]
+  how: string
+}
+
+/** Remembers the settled voices, so that a voice is looked for once and not again in every story. */
+export interface VoiceMemory {
+  find(search: VoiceSearch): Promise<Samples | undefined>
+  keep(search: VoiceSearch, sound: Samples): Promise<void>
+}
+
 export interface Recognizer {
   prepare(onProgress: OnProgress): Promise<void>
   transcribe(sound: Samples): Promise<string>

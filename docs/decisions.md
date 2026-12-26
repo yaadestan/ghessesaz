@@ -30,3 +30,4 @@
 | Where voices meet, the sounds themselves are shaped in the timeline | The interrupted voice gives way by 6 dB, and a limiter keeps the sum under -2 dB, so the player, every file and the exported tracks are the same without clipping. |
 | M4B chapters are written by the program into what `mediabunny` makes | It writes no chapters. Players read either a chapter text track or Nero's `chpl` list, so both are written. |
 | AI assistants act through the open studio page; the engine only passes their calls on ([mcp.md](mcp.md)) | The stories live in the browser, and the user sees and can undo what is done. |
+| A settled voice is remembered by its sound, for all stories, in a database of its own | Looking for it is the slow start of a story, and the same clip gives the same answer. It can be found again, so it is not in backups and only the newest 200 stay. |
