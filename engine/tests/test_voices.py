@@ -17,12 +17,15 @@ def folder(tmp_path):
 
 
 def test_lists_sounds_only_and_makes_nothing(client, folder):
-    assert client.get("/api/voices").json() == {"folder": str(folder), "files": []}
+    assert client.get("/api/voices").json() == {"folder": str(folder), "files": [], "cards": []}
     assert not folder.exists()
     (folder / "سارا").mkdir(parents=True)
     (folder / "سارا" / "معمولی.MP3").write_bytes(b"sound")
     (folder / "سارا" / "notes.txt").write_text("no")
-    [found] = client.get("/api/voices").json()["files"]
+    (folder / "سارا" / "کارت.txt").write_text("جنسیت: زن", "utf-8-sig")
+    listed = client.get("/api/voices").json()
+    assert listed["cards"] == [{"path": "سارا/کارت.txt", "text": "جنسیت: زن"}]
+    [found] = listed["files"]
     assert (found["path"], found["size"]) == ("سارا/معمولی.MP3", 5)
     assert client.get("/api/voices/file", params={"path": found["path"]}).content == b"sound"
 
@@ -40,4 +43,4 @@ def test_opens_the_folder_with_its_guide(client, folder, monkeypatch):
     monkeypatch.setattr(voices, "_show", shown.append)
     assert client.post("/api/voices/open").status_code == 204
     assert shown == [folder]
-    assert "سارا/معمولی.mp3" in (folder / voices.README_NAME).read_text("utf-8-sig")
+    assert "زن/سارا/معمولی.mp3" in (folder / voices.README_NAME).read_text("utf-8-sig")

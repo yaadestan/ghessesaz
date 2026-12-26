@@ -1,5 +1,7 @@
+import type { Gender } from '../casting/gender'
 import type { SampleSource } from '../casting/voiceSample'
 import type { Asset } from './asset'
+import { suits, type VoiceCard } from './voiceCard'
 
 /** What a voice of the library says about the character that it belongs to. */
 export interface Role {
@@ -9,6 +11,7 @@ export interface Role {
   source: SampleSource
   /** The character's voice in ElevenLabs, for moods that are still to be made. */
   voice?: { id: string; description: string }
+  card?: VoiceCard
   /** Another version of a clip, that was not the best one. */
   spare?: true
 }
@@ -19,6 +22,7 @@ export interface Actor {
   name: string
   clips: Asset[]
   voice?: Role['voice']
+  card?: VoiceCard
   /** When it was last added to. */
   at: number
 }
@@ -33,8 +37,15 @@ export function actorsOf(assets: readonly Asset[]): Actor[] {
       id,
       name: own[0]!.actor!.name,
       clips: [...new Map(own.toReversed().map((clip) => [clip.mood, clip])).values()],
+      card: own[0]!.actor!.card,
       voice: own.find(({ actor }) => actor!.voice)?.actor!.voice,
       at: own[0]!.addedAt,
     }))
     .filter((actor) => actor.clips.some(({ mood }) => mood === 'neutral'))
+}
+
+/** The kept characters that suit this one, the best first: the same name, then its role, then its gender. */
+export function suitable(actors: readonly Actor[], character: string, gender?: Gender): Actor[] {
+  const rank = ({ name, card }: Actor) => (name === character ? 3 : card ? suits(card, character, gender) : 0)
+  return actors.filter((actor) => rank(actor) > 0).toSorted((a, b) => rank(b) - rank(a))
 }

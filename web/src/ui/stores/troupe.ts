@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { VoicePreview } from '@/application/ports'
 import type { VoiceSample } from '@/domain/casting/voiceSample'
-import { actorsOf, type Actor, type Role } from '@/domain/library/actor'
+import { actorsOf, suitable, type Actor, type Role } from '@/domain/library/actor'
 import type { Asset } from '@/domain/library/asset'
 import { MOODS } from '@/domain/story/mood'
 import { fa } from '../digits'
@@ -76,11 +76,14 @@ export const useTroupe = defineStore('troupe', () => {
   }
   const cast = (character: string, actor: Actor) => attempt(() => give(character, actor))
 
-  /** Whoever has no voice gets the last kept character of the same name, and else a ready voice of the program. */
+  const suitableFor = (character: string) => suitable(actors.value, character, story.genderOf(character))
+
+  /** Whoever has no voice gets a kept character that suits it and that nobody else has yet, and else a ready voice of the program. */
   const castReady = () =>
     attempt(async () => {
       for (const character of [...story.silentCharacters]) {
-        const actor = actors.value.find(({ name }) => name === character)
+        const taken = new Set(story.project.samples.map(({ id }) => id))
+        const actor = suitableFor(character).find(({ name, clips }) => name === character || !clips.some(({ id }) => taken.has(id)))
         if (actor) await give(character, actor)
       }
     }).then(async () => {
@@ -88,5 +91,5 @@ export const useTroupe = defineStore('troupe', () => {
       if (story.silentCharacters.length) await story.castWithStockVoices()
     })
 
-  return { actors, error, worth, archive, archivePreviews, keep, cast, castReady, secure }
+  return { actors, suitableFor, error, worth, archive, archivePreviews, keep, cast, castReady, secure }
 })

@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto'
 import { expect, it } from 'vitest'
-import { actorsOf } from '@/domain/library/actor'
+import { actorsOf, suitable } from '@/domain/library/actor'
 import { creditLine, guessKind, guessTags, isFree, tidyTags, type Asset } from '@/domain/library/asset'
 import { searchAssets, tagsOf } from '@/domain/library/search'
 import { inEnglish } from '@/domain/library/soundWords'
+import { isCardFile, readCard } from '@/domain/library/voiceCard'
 import { voicesIn } from '@/domain/library/voiceFolder'
 
 const asset = (name: string, by: Partial<Asset> = {}): Asset => ({ id: name, kind: 'effect', name, tags: [], seconds: 2, favourite: false, addedAt: 0, ...by })
@@ -74,4 +75,25 @@ it('a folder for each voice and a file for each mood become voices', () => {
   // Without a calm clip the nearest one speaks for it; a lone sound with the name of a mood is no voice.
   expect(found('سارا/عصبانی.mp3', 'سارا/آرام.mp3').voices[0]!.clips.find(({ mood }) => mood === 'neutral')!.path).toBe('سارا/آرام.mp3')
   expect(found('آهنگ/شاد.mp3').voices).toEqual([])
+})
+
+it('folders for women and men tell the gender, and the same name may be in both', () => {
+  const { voices } = voicesIn(['زن/راوی/معمولی.mp3', 'مرد/راوی/معمولی.mp3', 'دیگر/ربات/معمولی.mp3'].map((path) => ({ path, file: path })))
+  expect(voices.map(({ name, gender }) => [name, gender]).toSorted()).toEqual([['راوی', 'man'], ['راوی', 'woman'], ['ربات', undefined]].toSorted())
+  expect(new Set(voices.map(({ place }) => place)).size).toBe(3)
+})
+
+it('a card tells who a voice is and whom it suits', () => {
+  expect(isCardFile('صداها/زن/سارا/کارت.txt') && !isCardFile('کارت/سارا.txt')).toBe(true)
+  const card = readCard('\uFEFFجنسیت: زن\r\nسن: جوان\nنقش‌ها: زن، دختر\nسازنده: کسی\nبی‌معنی')
+  expect(card).toEqual({ gender: 'woman', age: 'جوان', roles: ['زن', 'دختر'] })
+  expect(readCard('جنسیت: نامشخص').gender).toBeUndefined()
+  const actor = (name: string, text: string) => ({ id: name, name, clips: [], at: 0, card: readCard(text) })
+  const all = [actor('ترانه', 'جنسیت: زن\nنقش‌ها: زن، دختر'), actor('موش', 'جنسیت: زن\nنقش‌ها: موش، سنجاب'), actor('آرش', 'جنسیت: مرد\nنقش‌ها: مرد'), actor('خرس', 'جنسیت: مرد\nنقش‌ها: خرس')]
+  const names = (...who: [string, ('man' | 'woman')?]) => suitable(all, ...who).map(({ name }) => name)
+  expect(names('مریم', 'woman')).toEqual(['ترانه'])
+  expect(names('قنبر', 'man')).toEqual(['آرش'])
+  expect(names('سنجاب کوچولو')).toEqual(['موش'])
+  expect(names('خرس مهربون', 'man')).toEqual(['خرس', 'آرش'])
+  expect(names('کسی')).toEqual([])
 })

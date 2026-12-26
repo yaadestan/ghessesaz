@@ -2,6 +2,7 @@
 import { Check, Download, Eraser, ExternalLink, Star, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
 import { isFree, KIND_IDS, KINDS, type Asset, type Kind } from '@/domain/library/asset'
+import { cardLine, type VoiceCard } from '@/domain/library/voiceCard'
 import { MOOD_IDS, MOODS, type Mood } from '@/domain/story/mood'
 import { wav } from '@/infrastructure/audio/codec'
 import { confirmed } from '../ask'
@@ -18,6 +19,8 @@ const cleaner = useCleaner()
 const ids = computed(() => props.chosen.map(({ id }) => id))
 const only = computed(() => (props.chosen.length === 1 ? props.chosen[0] : undefined))
 const same = <T,>(read: (asset: Asset) => T) => (props.chosen.every((asset) => read(asset) === read(props.chosen[0]!)) ? read(props.chosen[0]!) : undefined)
+/** Of one voice, also when several of its moods are chosen. */
+const card = computed<VoiceCard | undefined>(() => (same(({ actor }) => actor?.id) ? props.chosen[0]!.actor?.card : undefined))
 /** The tags that all of them have. */
 const shared = computed(() => props.chosen[0]!.tags.filter((tag) => props.chosen.every(({ tags }) => tags.includes(tag))))
 const own = computed(() => props.chosen.filter(library.isOwn))
@@ -46,6 +49,11 @@ const save = async (asset: Asset) => download(wav(await library.soundOf(asset)),
 <template>
   <div class="details">
     <h3>{{ only ? only.name : `${fa(chosen.length)} صدا با هم` }}</h3>
+    <dl v-if="card" class="card" aria-label="کارت صدا">
+      <template v-if="cardLine(card)"><dt>کیست</dt><dd>{{ cardLine(card) }}</dd></template>
+      <template v-if="card.roles?.length"><dt>مناسبِ</dt><dd>{{ card.roles.join('، ') }}</dd></template>
+      <template v-if="card.about"><dt>صدا</dt><dd>{{ card.about }}</dd></template>
+    </dl>
     <button v-if="only && library.wish" type="button" class="primary" @click="library.use(only)"><Check :size="18" aria-hidden="true" />همین را بگذار</button>
     <label v-if="only">نام<input :value="only.name" @change="change({ name: value($event).trim() || only.name })" /></label>
     <label>برای چیست؟<select :value="same((asset) => asset.kind) ?? ''" @change="change({ kind: value($event) as Kind })"><option v-if="!same((asset) => asset.kind)" value="" disabled>چند نوع</option><option v-for="kind in KIND_IDS" :key="kind" :value="kind">{{ KINDS[kind] }}</option></select></label>
@@ -71,5 +79,8 @@ const save = async (asset: Asset) => download(wav(await library.soundOf(asset)),
 h3 { overflow-wrap: anywhere; }
 label, .field { display: grid; gap: 0.25rem; font-weight: 600; }
 label > *, .field > div { font-weight: 400; }
+.card { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; margin: 0; padding: 0.75rem; border-radius: 0.6rem; background: var(--note); }
+dt { font-weight: 600; }
+dd { margin: 0; overflow-wrap: anywhere; }
 .credit { padding: 0.75rem; border-radius: 0.6rem; background: var(--note); }
 </style>

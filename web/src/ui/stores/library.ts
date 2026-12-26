@@ -6,6 +6,7 @@ import { hertz, measureVoice } from '@/domain/audio/acoustics'
 import { seconds, type Samples } from '@/domain/audio/signal'
 import { guessKind, guessTags, KINDS, tidyTags, type Asset, type Kind } from '@/domain/library/asset'
 import type { Part } from '@/domain/library/soundBrief'
+import { cardLine, isCardFile, readCard, type VoiceCard } from '@/domain/library/voiceCard'
 import { voicesIn, type FolderClip, type FolderVoice, type Placed } from '@/domain/library/voiceFolder'
 import { cutReference } from '@/domain/casting/voiceSample'
 import { MOODS, type Mood } from '@/domain/story/mood'
@@ -32,7 +33,19 @@ interface Wish {
 const LONGEST = 300 // seconds
 const DEEP = 150 // Hz; below it a voice is called deep
 const HIGH = 230
-const folderId = (name: string, mood: Mood, nth: number) => `folder-${name}-${mood}-${nth}`
+const folderId = (place: string, mood: Mood, nth: number) => `folder-${place}-${mood}-${nth}`
+const folderOf = (path: string) => path.split('/').slice(0, -1).join('/')
+interface CardText {
+  path: string
+  text: string
+}
+/** The card in the folder of a voice, or in the one above when each mood is a folder. */
+function cardFor<T>({ gender, clips }: FolderVoice<T>, cards: readonly CardText[]): VoiceCard | undefined {
+  const folder = folderOf(clips[0]!.path)
+  const text = [folder, folderOf(folder)].map((place) => cards.find(({ path }) => folderOf(path) === place)?.text).find((found) => found !== undefined)
+  const card = { ...(gender && { gender }), ...(text !== undefined && readCard(text)) }
+  return Object.keys(card).length ? card : undefined
+}
 const EXTENSION = /\.(?:mp3|wav|ogg|oga|opus|m4a|aac|flac|webm)$/iu
 
 const voiceTags = (sound: Samples): string[] => {
@@ -106,18 +119,25 @@ export const useLibrary = defineStore('library', () => {
   }
 
   /** A voice of a folder becomes a character with its moods. The same folder again renews it. */
-  async function keepVoice<T>({ name, clips }: FolderVoice<T>, soundOfFile: (clip: FolderClip<T>) => Promise<Samples | undefined>, originOf: (clip: FolderClip<T>) => string | undefined = () => undefined): Promise<Asset[]> {
+  async function keepVoice<T>(voice: FolderVoice<T>, cards: readonly CardText[], soundOfFile: (clip: FolderClip<T>) => Promise<Samples | undefined>, originOf: (clip: FolderClip<T>) => string | undefined = () => undefined): Promise<Asset[]> {
+    const { place, clips } = voice
+    const card = cardFor(voice, cards)
+    const name = card?.name ?? voice.name
     const kept: Asset[] = []
     for (const clip of clips) {
       const { mood, nth } = clip
-      const id = folderId(name, mood, nth)
+      const id = folderId(place, mood, nth)
       const origin = originOf(clip)
       const known = assets.value.find((asset) => asset.id === id)
-      if (known && origin && known.origin === origin) continue
+      const actor = { id: `folder-${place}`, name, source: 'uploaded' as const, ...(card && { card }), ...(nth && { spare: true as const }) }
+      const about = { name: `${name}، ${MOODS[mood]}`, tags: tidyTags([name, ...(card ? cardLine(card).split('، ') : [])]), actor }
+      if (known && origin && known.origin === origin) {
+        if (JSON.stringify(known.actor) !== JSON.stringify(actor)) await edit([id], () => about)
+        continue
+      }
       const sound = await soundOfFile(clip)
       if (!sound) continue
-      const actor = { id: `folder-${name}`, name, source: 'uploaded' as const, ...(nth && { spare: true as const }) }
-      kept.push(await keep(cutReference(sound), { id, kind: 'voice', mood, name: `${name}، ${MOODS[mood]}`, tags: [name], favourite: known?.favourite ?? false, actor, ...(origin && { origin }) }))
+      kept.push(await keep(cutReference(sound), { id, kind: 'voice', mood, ...about, favourite: known?.favourite ?? false, ...(origin && { origin }) }))
     }
     return kept
   }
@@ -138,7 +158,8 @@ export const useLibrary = defineStore('library', () => {
         return sound
       }
       const { voices, others } = kind && kind !== 'voice' ? { voices: [], others: sounds } : voicesIn(sounds)
-      for (const voice of voices) added.push(...(await keepVoice(voice, read)))
+      const cards = await Promise.all(files.filter(({ path }) => isCardFile(path)).map(async ({ path, file }) => ({ path, text: await file.text() })))
+      for (const voice of voices) added.push(...(await keepVoice(voice, cards, read)))
       for (const placed of others) {
         const folders = placed.path.split('/').slice(1, -1)
         const inFolder = (Object.keys(KINDS) as Kind[]).find((id) => folders.some((folder) => folder === KINDS[id] || folder.toLowerCase().startsWith(id)))
@@ -153,14 +174,14 @@ export const useLibrary = defineStore('library', () => {
 
   /** What is new or changed in the folder of voices on this computer comes in, and what was taken out of it goes. */
   const readFolder = async () => {
-    const { files } = await voiceFolder.list()
+    const { files, cards } = await voiceFolder.list()
     await open()
     const { voices } = voicesIn(files.map((file) => ({ file, path: file.path })))
     for (const voice of voices) {
       busy.value = `خواندن صدای «${voice.name}»`
-      await keepVoice(voice, ({ path }) => voiceFolder.read(path).then(decode).catch(() => undefined), ({ file }) => `${file.path}|${file.size}|${file.changedAt}`)
+      await keepVoice(voice, cards, ({ path }) => voiceFolder.read(path).then(decode).catch(() => undefined), ({ file }) => `${file.path}|${file.size}|${file.changedAt}`)
     }
-    const there = new Set(voices.flatMap(({ name, clips }) => clips.map(({ mood, nth }) => folderId(name, mood, nth))))
+    const there = new Set(voices.flatMap(({ place, clips }) => clips.map(({ mood, nth }) => folderId(place, mood, nth))))
     const gone = assets.value.filter(({ id, origin }) => origin && !there.has(id)).map(({ id }) => id)
     if (gone.length) await remove(gone)
   }

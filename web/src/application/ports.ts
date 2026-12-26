@@ -216,7 +216,7 @@ export interface Assistant {
 
 /** A folder of the user's voices outside of the browser; see domain/library/voiceFolder.ts for its layout. */
 export interface VoiceFolder {
-  list(): Promise<{ folder: string; files: { path: string; size: number; changedAt: number }[] }>
+  list(): Promise<{ folder: string; files: { path: string; size: number; changedAt: number }[]; cards: { path: string; text: string }[] }>
   read(path: string): Promise<ArrayBuffer>
   /** Opens it in the window of the system. */
   show(): Promise<void>
