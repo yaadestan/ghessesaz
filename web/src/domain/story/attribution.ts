@@ -42,7 +42,8 @@ export function subjectOf(clause: string): string | undefined {
   const words = told.replace(WHEN_AFTER, '').split(/[\s،,:]+/u).filter(Boolean)
   const end = words.findIndex((word) => SUBJECT_END.test(word))
   const subject = words.slice(0, end < 0 ? undefined : end)
-  if (/^(?:رو|را)$/u.test(words[end] ?? '')) subject.pop() // «کلاغ پنیر رو گذاشت»: the word before «رو» is the object
+  // «کلاغ پنیر رو گذاشت»: the word before «رو» is the object; in «گرگ رو به موش گفت» it is who speaks.
+  if (/^(?:رو|را)$/u.test(words[end] ?? '') && !/^(?:به|کرد)$/u.test(words[end + 1] ?? '')) subject.pop()
   if (!subject.length || subject.length > 3 || PRONOUNS.test(subject[0]!)) return undefined
   return subject.join(' ')
 }

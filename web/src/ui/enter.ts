@@ -2,5 +2,5 @@
 export function keepEnter(event: KeyboardEvent) {
   if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement) || event.target.type === 'file') return
   event.preventDefault()
-  event.target.dispatchEvent(new Event('change', { bubbles: true }))
+  event.target.blur() // which also tells its change, once
 }

@@ -12,7 +12,7 @@ export const bareLine = (line: string) => withoutBold(line).replace(BULLET, '')
 export const SPOKEN = /^([^:«»"“”.!?؟…[\]]{1,40}?)\s*(?:[(（[]([^)）\]]*)[)）\]])?\s*:(?!(?<=\p{Nd}:)\p{Nd})\s*(.+)$/u
 const NUMBER = '(?:\\p{Nd}+|اول|یکم|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|آخر|پایانی)'
 /** «صحنهٔ اول: جنگل»: for the eye, and nobody speaks it. */
-export const SCENE = new RegExp(`^(?:صحنه|پرده|scene|act)(?:ٔ|\u200cی| ی)?\\s*${NUMBER}\\s*(?:[:،,.–—-].*)?$`, 'iu')
+export const SCENE = new RegExp(`^(?:صحنه|پرده|scene|act)(?:ٔ|\u200cی| ی)?\\s*${NUMBER}\\s*(?:[:،,.–—-].*)?$|^(?:صحنه|شخصیت‌?ها|نقش‌?ها|بازیگران|characters|scene)\\s*:`, 'iu')
 /** «فصل اول: جنگل» is read, but «فصل اول» is nobody's name. */
 export const CHAPTER = new RegExp(`^(?:فصل|بخش|قسمت|chapter|part)(?:ٔ|\u200cی| ی)?\\s*${NUMBER}$`, 'iu')
 /** «عنوان: روباه زیرک» names the story. */

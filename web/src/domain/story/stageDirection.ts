@@ -18,7 +18,10 @@ const insideOf = (line: string) => {
 }
 
 /** A line that only tells an actor how to speak; nobody reads it aloud. */
-export const isForActors = (line: string) => tellsHow(insideOf(line) ?? '')
+export function isForActors(line: string): boolean {
+  const said = insideOf(line) ?? ''
+  return tellsHow(said) || /^(?:با [\p{L}\p{M}\u200c]+|(?:ن?می)\u200c?[\p{L}\p{M}]+د)$/u.test(said)
+}
 
 /** «با خنده», «خیلی آرام»; more words than that say something of the story. */
 function tellsHow(words: string): boolean {
@@ -31,6 +34,8 @@ export function withoutAsides(line: string): { text: string; mood?: Mood } {
   let mood: Mood | undefined
   const text = line.replace(/\s*[(（]([^()（）]{1,40})[)）]/gu, (all: string, said: string, at: number) => {
     const words = said.trim()
+    // «من (از ترس گرگ) فرار کردم»: in the middle of a line, more words than «با خنده» belong to the story.
+    if (at > 0 && /^(?:(?:پر )?از |با(?: \S+){2})/u.test(words) && !ACTING.test(words)) return all
     if (at === 0 && tellsHow(words)) mood = moodFromDirection(words)
     if (tellsHow(words)) return ''
     const stage = stageDirection(`(${words})`)
