@@ -72,7 +72,7 @@ def _write(target: Path, data: bytes) -> None:
 
 class Document(BaseModel):
     title: str = Field(max_length=500)
-    changedAt: float
+    changedAt: float = Field(allow_inf_nan=False)
     content: Any
     sounds: list[str] = []
     base: str | None = None  # the revision that the sender changed
@@ -106,11 +106,28 @@ class Keep:
             key: document.get(key) for key in ("kind", "id", "title", "changedAt", "savedAt", "revision", "removed", "copyOf")
         }
 
+    def _latest(self, folder: Path) -> dict | None:
+        """The document, or its last version that can be read when it is damaged."""
+        found = self._read(folder / "current.json")
+        if found or not (folder / "current.json").exists():
+            return found
+        return next((version for path in reversed(self._versions(folder)) if (version := self._read(path))), None)
+
+    @staticmethod
+    def _versions(folder: Path) -> list[Path]:
+        found = (path for path in (folder / "versions").glob("*.json") if path.stem.isdecimal())
+        return sorted(found, key=lambda path: int(path.stem))
+
+    @staticmethod
+    def _keep_damaged(folder: Path) -> None:
+        """For whoever can repair it."""
+        os.replace(folder / "current.json", folder / f"damaged-{time.time_ns()}.json")
+
     def documents(self) -> list[dict]:
         found = []
         for path in self._files("*/current.json"):
             try:
-                document = self._read(path)
+                document = self._latest(path.parent)
             except OSError as error:  # held by another program for now; the others are still there
                 print(f"{path}: {error}")
                 continue
@@ -124,7 +141,7 @@ class Keep:
             yield from (self.root / kind).glob(pattern)
 
     def get(self, kind: Kind, id: str) -> dict:
-        document = self._read(self._folder(kind, id) / "current.json")
+        document = self._latest(self._folder(kind, id))
         if not document:
             raise HTTPException(404, "not kept")
         return document
@@ -165,8 +182,8 @@ class Keep:
                 return True, self.summary(current)
             if current:
                 self._set_aside(folder, current)
-            elif (folder / "current.json").exists():  # damaged: kept for whoever can repair it
-                os.replace(folder / "current.json", folder / f"damaged-{time.time_ns()}.json")
+            elif (folder / "current.json").exists():
+                self._keep_damaged(folder)
             document = {
                 **new.model_dump(exclude={"base"}),
                 "kind": kind,
@@ -183,8 +200,7 @@ class Keep:
         _write(folder / "current.json", json.dumps(document, ensure_ascii=False).encode())
 
     def _set_aside(self, folder: Path, current: dict) -> None:
-        found = (path for path in (folder / "versions").glob("*.json") if path.stem.isdecimal())
-        versions = sorted(found, key=lambda path: int(path.stem))
+        versions = self._versions(folder)
         now = time.time_ns() // 1_000_000
         if versions and now - int(versions[-1].stem) < VERSION_GAP * 1000:
             return
@@ -201,7 +217,10 @@ class Keep:
             document = self.get(kind, id)
             if base in (None, document["revision"]) and document["removed"] != removed:
                 document["removed"] = removed
-                self._save(self._folder(kind, id), document)
+                folder = self._folder(kind, id)
+                if not self._read(folder / "current.json"):
+                    self._keep_damaged(folder)
+                self._save(folder, document)
             return self.summary(document)
 
     def delete(self, kind: Kind, id: str) -> None:
@@ -216,6 +235,8 @@ class Keep:
         """Deletes the sounds that no document and no version names."""
         used: set[str] = set()
         for path in self._files("*/**/*.json"):
+            if path.name.startswith("damaged-"):  # its story was written again, with its sounds
+                continue
             try:
                 used.update(json.loads(path.read_bytes())["sounds"])
             except (OSError, ValueError, KeyError, TypeError):

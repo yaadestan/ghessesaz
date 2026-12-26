@@ -122,7 +122,8 @@ export class DiskKeeper {
         const known = this.memory.read()
         for (const { id, changedAt } of await this.stories.list()) {
           const link = known.stories[id]
-          if (link && !link.dirty && link.changedAt === changedAt && there.stories.has(link.id)) continue
+          // An older one is there when the file was damaged: its last version stands in for it.
+          if (link && !link.dirty && link.changedAt === changedAt && (there.stories.get(link.id)?.changedAt ?? 0) >= changedAt) continue
           forked += Number(await this.keepStory(id, by).catch((problem: unknown) => (failed.push(problem), false)))
         }
         for (const asset of await this.assets.list()) await this.keepAsset(asset, there.assets.get(asset.id), known.assets[asset.id]).catch((problem: unknown) => failed.push(problem))

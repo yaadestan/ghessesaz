@@ -92,7 +92,8 @@ def test_does_not_list_what_a_junction_leads_to(client, folder, tmp_path):
     (tmp_path / "elsewhere" / "s.mp3").write_bytes(b"secret")
     folder.mkdir(parents=True)
     _winapi.CreateJunction(str(tmp_path / "elsewhere"), str(folder / "link"))
-    assert client.get("/api/voices").json()["files"] == []
+    listed = client.get("/api/voices").json()
+    assert (listed["files"], listed["complete"]) == ([], False)
 
 
 def test_knows_a_card_that_an_arabic_keyboard_named(client, folder):

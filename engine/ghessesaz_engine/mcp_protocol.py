@@ -75,6 +75,10 @@ def header_value(value: str) -> str:
     return value
 
 
+def name_in(client: object) -> str | None:
+    return client.get("name") if isinstance(client, dict) else None
+
+
 class Protocol:
     def __init__(self, catalog: Catalog, call: Call):
         self.catalog = catalog
@@ -127,7 +131,7 @@ class Protocol:
     async def _run(self, method: str, params: dict, meta: dict, modern: bool) -> dict:
         if method == "initialize" and not modern:
             asked = params.get("protocolVersion")
-            self.client = (params.get("clientInfo") or {}).get("name") or self.client
+            self.client = name_in(params.get("clientInfo")) or self.client
             return {
                 "protocolVersion": asked if asked in LEGACY else LEGACY[0],
                 "capabilities": CAPABILITIES,
@@ -149,7 +153,7 @@ class Protocol:
             arguments = params.get("arguments") or {}
             if not isinstance(arguments, dict):
                 raise Fault(-32602, "arguments must be an object")
-            client = (meta.get(META + "clientInfo") or {}).get("name") or self.client
+            client = name_in(meta.get(META + "clientInfo")) or self.client
             ok, said = await self.call(tool, arguments, str(client)[:60])
             text = said if isinstance(said, str) else json.dumps(said, ensure_ascii=False, separators=(",", ":"))
             return {"content": [{"type": "text", "text": text}], "isError": not ok}

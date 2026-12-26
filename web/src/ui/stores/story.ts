@@ -48,6 +48,7 @@ const whyNot = (error: unknown) =>
     : 'از این قصه در «خروجی» یک پشتیبان بگیر و بعد صفحه را تازه کن. شاید قصه‌ساز در برگهٔ دیگری تازه‌تر باز شده است.'
 
 const newId = () => crypto.randomUUID()
+const LONGEST_TITLE = 200 // letters
 const nameFor = (source: string) => titleOf(source) ?? 'قصهٔ بی‌نام'
 /** Up to version 0.2.5 the name of a story was the beginning of its first line. */
 const earlierNameFor = (source: string) => source.split('\n').map((line) => line.replace(/^[#\s`]+/u, '').replace(/^راوی\s*:\s*/u, '').trim()).find(Boolean)?.slice(0, 50)
@@ -492,7 +493,7 @@ export const useStory = defineStore('story', () => {
   const heard = (segmentId: string, take: Take) => soundOfTake(project.value, segmentId, take)
   const wish = (segmentId: string, text: string) => change({ wishes: { ...project.value.wishes, [segmentId]: text } })
   const performBy = (performer: PerformerName) => change({ performer })
-  const retitle = (title: string) => change({ title: title.trim() || project.value.title })
+  const retitle = (title: string) => change({ title: title.trim().slice(0, LONGEST_TITLE) || project.value.title })
 
   const moodsUsed = (character: string): Mood[] => [...new Set<Mood>(['neutral', ...moodsOf(project.value.entries, character)])]
 

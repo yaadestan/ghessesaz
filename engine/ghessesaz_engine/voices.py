@@ -56,7 +56,10 @@ def _all_files(folder: Path, failed: Callable[[OSError], None]) -> Iterator[Path
     """In a steady order, and only what is really inside: links out of the folder are not followed."""
     for place, folders, names in os.walk(folder, onerror=failed):
         # Windows has junctions beside links, and `os.walk` goes into those.
-        folders[:] = sorted(name for name in folders if not Path(place, name).is_junction())
+        inside = sorted(name for name in folders if not Path(place, name).is_junction())
+        if len(inside) < len(folders):
+            failed(OSError("a folder leads elsewhere"))
+        folders[:] = inside
         yield from (Path(place, name) for name in sorted(names))
 
 

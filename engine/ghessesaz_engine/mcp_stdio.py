@@ -63,6 +63,9 @@ class Bridge:
             if error.code in (401, 403):
                 problem = "The engine refused the token. Start the bridge as the user who runs قصه‌ساز."
                 return {"jsonrpc": "2.0", "id": message.get("id"), "error": {"code": -32603, "message": problem}}
+        except TimeoutError:
+            problem = "No answer yet, and the work may still be done. Look with studio_status before you repeat it."
+            return {"jsonrpc": "2.0", "id": message.get("id"), "error": {"code": -32603, "message": problem}}
         except OSError:
             return asyncio.run(self.offline.answer(message))[1]
         reply = json.loads(body) if body else None

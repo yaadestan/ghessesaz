@@ -133,6 +133,19 @@ def test_a_damaged_file_is_set_aside_not_lost(client, folder):
     assert [path.read_text() for path in current.parent.glob("damaged-*.json")] == ["{broken"]
 
 
+def test_the_last_version_stands_in_for_a_damaged_file(client, folder, monkeypatch):
+    monkeypatch.setattr(keep, "VERSION_GAP", 0)
+    put(client, "b", base=put(client, "a").json()["revision"])
+    current = folder / "stories" / STORY / "current.json"
+    current.write_bytes(bytes(50))
+    [listed] = client.get("/api/keep").json()["documents"]
+    kept = client.get("/api/keep/stories/document", params={"id": listed["id"]}).json()
+    assert kept["revision"] == listed["revision"]
+    client.patch("/api/keep/stories/document", params={"id": listed["id"], "removed": True})
+    assert client.get("/api/keep").json()["documents"][0]["removed"]
+    assert [path.read_bytes() for path in current.parent.glob("damaged-*.json")] == [bytes(50)]
+
+
 def test_other_sites_cannot_reach_what_is_kept(client):
     assert client.get("/api/keep", headers={"origin": "https://example.com"}).status_code == 403
 
