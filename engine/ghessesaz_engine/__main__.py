@@ -6,6 +6,7 @@ The packaged program on Windows has no console and lives beside the clock (deskt
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 import threading
@@ -84,7 +85,8 @@ def main() -> None:
     print(f"Ghessesaz: {address}\nKeep this window open; close it to stop the program.", flush=True)
     if not chosen.no_browser:
         threading.Timer(1.5, webbrowser.open, [address]).start()
-    uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[bound])
+    with contextlib.suppress(KeyboardInterrupt):  # Ctrl+C is the ordinary way to stop
+        uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[bound])
 
 
 if __name__ == "__main__":

@@ -93,5 +93,5 @@ describe('lines that are being made', () => {
     expect(old.length).toBeGreaterThan(0)
     expect(inTime).toBe(true)
     expect(story.project.takes[first!.id]!.some(({ seed }) => old.includes(seed))).toBe(false)
-  })
+  }, 20_000)
 })

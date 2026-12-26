@@ -7,6 +7,8 @@ const PAUSE = /^(?:مکث|سکوت|pause|silence)(?!\p{L})\s*:?\s*(?<how>کوت�
 const SOUND = /^(?:(?:افکت|صدا|جلوه صوتی|sound(?: effect)?|sfx)\s*:\s*(?<named>.+)|(?<whole>(?:صدای|موسیقی|آهنگ|music)(?!\p{L}).*))$/iu
 /** «صدای لرزان» and «با اخم» are how somebody speaks, and nothing to be heard by itself; «صدای آرام باران» is. */
 const ACTING = /^(?:با (?:صدا|لحن|اخم|طعنه|تمسخر|کنایه|عجله|تردید|اطمینان|احترام|ادب|حسرت|افسوس|خود)(?:ی|ش)?(?:\s+[\p{L}\p{M}\u200c]+){0,3}|زیر لب|رو به(?:\s+[\p{L}\p{M}\u200c]+){1,3}|صدای(?:\s+(?:و\s+)?(?:خیلی\s+)?(?:آرام|آروم|آهسته|یواش|بلند|لرزان|گرفته|خفه|بم|کلفت|نازک|زیر|خسته|ضعیف|خشن|گرم|مهربان|محکم|جدی|شاد|غمگین|عصبانی|ترسیده|ترسان|هیجان‌زده|بغض‌آلود|گریان|خندان|کودکانه|مرموز|مردانه|زنانه))+)$/u
+/** «خندان», «خیلی عصبانی», «با خنده», «در حال گریه»: a whole word for how somebody is, so that «آرامگاه حافظ» and «شهر شادی» stay in the story. */
+const MANNER = /^(?:(?:خیلی|کمی|یه کم|یک کم|کاملا|کاملاً|بسیار)\s+)?(?:(?:با|از|در حال|پر از)\s+(?:[\p{L}\p{M}\u200c]+\s*){1,3}|(?:نا)?(?:آرام|آروم|آهسته|یواش|شاد|خوشحال|خندان|خنده|لبخند|مهربان|مهربون|عصبانی|خشمگین|عصبی|غمگین|ناراحت|گریان|گریه|بغض|دلتنگ|ناامید|پشیمان|پشیمون|شرمنده|ترسیده|ترسان|وحشت‌زده|هراسان|لرزان|نگران|مضطرب|دستپاچه|هیجان‌زده|ذوق‌زده|متعجب|شگفت‌زده|حیرت‌زده|مغرور|پیروزمندانه|شیطنت|شوخ|بازیگوش|امیدوار|کلافه|طلبکار|زمزمه|پچ‌پچ|پچ پچ|جیغ|فریاد|خسته|خواب‌آلود|خجالت‌زده|خجالتی|التماس)(?:‌?(?:کنان|وار|تر|انه))?(?:\s+و\s+[\p{L}\p{M}\u200c]+)?|[\x20-\x7e]+)$/u
 const SECONDS: Record<string, number> = { کوتاه: 0.5, short: 0.5, بلند: 2, طولانی: 2, long: 2, نیم: 0.5, یک: 1, یه: 1, دو: 2, سه: 3, چهار: 4, پنج: 5 }
 const CUE_SECONDS = 4
 
@@ -21,7 +23,7 @@ export const isForActors = (line: string) => tellsHow(insideOf(line) ?? '')
 /** «با خنده», «خیلی آرام»; more words than that say something of the story. */
 function tellsHow(words: string): boolean {
   const many = words.split(' ').length
-  return ACTING.test(words) || (many <= (words.startsWith('با ') ? 4 : 2) && moodFromDirection(words) !== undefined)
+  return ACTING.test(words) || (many <= (/^(?:با|از|در حال) /u.test(words) ? 4 : 3) && MANNER.test(words) && moodFromDirection(words) !== undefined)
 }
 
 /** The words of a line without what stands in brackets for the actor; the mood is the one of brackets at its start. */

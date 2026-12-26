@@ -28,10 +28,15 @@ function show() {
   mark()
 }
 onMounted(show)
-onBeforeUnmount(() => unmark())
+onBeforeUnmount(() => {
+  unmark()
+  // The browser's back button takes the page away before the field is left: what was written is kept.
+  if (document.activeElement === box.value && value() !== props.text) emit('commit', value())
+})
 watch(() => [props.text, props.known], show, { flush: 'post' })
 
 function commit() {
+  if (!box.value) return // it is being taken away, and has said all
   const text = value()
   if (text !== props.text) emit('commit', text)
   else show()

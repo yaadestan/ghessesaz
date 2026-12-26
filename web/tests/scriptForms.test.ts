@@ -67,6 +67,15 @@ describe('ways to write a script', () => {
     ['علی گفت:\n\n- من می‌روم.', 'علی(neutral): من می‌روم.'],
     ['علی گفت: «بیا.\nبریم.»', 'علی(neutral): بیا. بریم.'],
   ])('knows who speaks in %s', (text, last) => expect(read(text).at(-1)).toBe(last))
+  it.each([
+    ['علی: قرارمان (آرامگاه حافظ) است.', 'علی(neutral): قرارمان (آرامگاه حافظ) است.'],
+    ['علی: رفتیم (شهر شادی) و برگشتیم.', 'علی(neutral): رفتیم (شهر شادی) و برگشتیم.'],
+    ['علی: (خیلی عصبانی) برو!', 'علی(angry): برو!'],
+    ['علی: سلام (با خنده) بیا.', 'علی(neutral): سلام بیا.'],
+    ['علی: سلام (خندان) بیا.', 'علی(neutral): سلام بیا.'],
+    ['علی: سلام (گریه‌کنان) بیا.', 'علی(neutral): سلام بیا.'],
+    ['- راوی: گرگ گفت:\n- گرگ (عصبانی): وایسا!', 'گرگ(angry): وایسا!'],
+  ])('leaves out only what is for the actor in %s', (text, last) => expect(read(text).at(-1)).toBe(last))
   it('an open quote does not swallow the next speaker', () => expect(read('علی: «سلام\nگرگ: خوبی؟')).toHaveLength(2))
   it('says so when nothing can be spoken', () => expect(reviewScript('گرگ: …', DEFAULT_WISHES)).toHaveLength(1))
 })

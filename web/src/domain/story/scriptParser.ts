@@ -39,7 +39,11 @@ function joined(lines: readonly string[]): string[] {
     let line = lines[i]!
     if (/:\s*(?:\*\*)?\s*$/u.test(line) && saysSomething(line)) {
       const next = lines[i + 1]?.trim() ? i + 1 : i + 2
-      if (/^\s*[«“"]/u.test(lines[next] ?? '') || hasBullet(lines[next] ?? '')) line = `${line.trimEnd()} ${bareLine(lines[(i = next)]!)}`
+      const after = lines[next] ?? ''
+      if (/^\s*[«“"]/u.test(after) || (hasBullet(after) && !SPOKEN.test(bareLine(after)))) {
+        line = `${line.trimEnd()} ${bareLine(after)}`
+        i = next
+      }
     }
     if (isOpen(line)) {
       let whole = line

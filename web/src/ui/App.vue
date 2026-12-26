@@ -44,6 +44,8 @@ const PLACES = { home: ['خانه', House], library: ['صداها', LibraryBig],
 
 function show(wanted: Page) {
   stop()
+  // What was to be chosen in the library was for the page that is left.
+  if (page.value !== wanted) library.wish?.answer(undefined)
   page.value = wanted
   if (location.hash.slice(1) !== wanted) location.hash = wanted
   scrollTo({ top: 0 })

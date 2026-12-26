@@ -14,3 +14,4 @@ CLAUDE.md
 engine/build/
 engine/dist/
 /voices/
+/voices*.zip
