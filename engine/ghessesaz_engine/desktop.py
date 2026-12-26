@@ -128,6 +128,8 @@ def listen(port: int) -> socket.socket | None:
     """The engine's socket, or None when another program has the port. The port never changes by itself:
     the browser keeps the stories under the address, port included."""
     bound = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if sys.platform != "win32":  # there it would share the port with the other program instead
+        bound.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         bound.bind(("127.0.0.1", port))
     except OSError as error:

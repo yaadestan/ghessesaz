@@ -17,20 +17,24 @@ def folder(tmp_path):
 
 
 def test_lists_sounds_only_and_makes_nothing(client, folder):
-    assert client.get("/api/voices").json() == {"folder": str(folder), "files": [], "cards": []}
+    assert client.get("/api/voices").json() == {"folder": str(folder), "files": [], "cards": [], "complete": False}
     assert not folder.exists()
     (folder / "سارا").mkdir(parents=True)
     (folder / "سارا" / "معمولی.MP3").write_bytes(b"sound")
     (folder / "سارا" / "notes.txt").write_text("no")
     (folder / "سارا" / "کارت.txt").write_text("جنسیت: زن", "utf-8-sig")
     listed = client.get("/api/voices").json()
+    assert listed["complete"]
     assert listed["cards"] == [{"path": "سارا/کارت.txt", "text": "جنسیت: زن"}]
     [found] = listed["files"]
     assert (found["path"], found["size"]) == ("سارا/معمولی.MP3", 5)
     assert client.get("/api/voices/file", params={"path": found["path"]}).content == b"sound"
 
 
-@pytest.mark.parametrize("path", ["../secret.mp3", "سارا/../../secret.mp3", "سارا", "none.mp3", "notes.txt"])
+@pytest.mark.parametrize(
+    "path",
+    ["../secret.mp3", "سارا/../../secret.mp3", "سارا", "none.mp3", "notes.txt"] + ["//host/share/a.mp3", "C:/a.mp3", "/a.mp3"],
+)
 def test_gives_nothing_from_elsewhere(client, folder, path):
     (folder / "سارا").mkdir(parents=True)
     (folder / "notes.txt").write_text("no")
@@ -44,3 +48,35 @@ def test_opens_the_folder_with_its_guide(client, folder, monkeypatch):
     assert client.post("/api/voices/open").status_code == 204
     assert shown == [folder]
     assert "زن/سارا/معمولی.mp3" in (folder / voices.README_NAME).read_text("utf-8-sig")
+
+
+def test_no_other_computer_is_asked(client, folder, monkeypatch):
+    (folder / "سارا").mkdir(parents=True)
+    monkeypatch.setattr(voices.Path, "resolve", lambda path: pytest.fail("looked at the path"))
+    assert client.get("/api/voices/file", params={"path": r"\\host\share\a.mp3"}).status_code == 404
+
+
+def test_says_when_the_list_is_not_everything(client, folder, monkeypatch):
+    folder.mkdir(parents=True)
+    for name in "abc":
+        (folder / f"{name}.mp3").write_bytes(b"sound")
+    assert client.get("/api/voices").json()["complete"]
+    monkeypatch.setattr(voices, "MOST", 2)
+    listed = client.get("/api/voices").json()
+    assert (len(listed["files"]), listed["complete"]) == (2, False)
+
+
+def test_a_file_that_cannot_be_read_hides_no_other(client, folder, monkeypatch):
+    folder.mkdir(parents=True)
+    (folder / "card.txt").write_text("x")
+    (folder / "a.mp3").write_bytes(b"sound")
+    opened = voices.Path.open
+
+    def held(path, *rest, **named):
+        if path.name == "card.txt":
+            raise PermissionError
+        return opened(path, *rest, **named)
+
+    monkeypatch.setattr(voices.Path, "open", held)
+    listed = client.get("/api/voices").json()
+    assert ([file["path"] for file in listed["files"]], listed["complete"]) == (["a.mp3"], False)

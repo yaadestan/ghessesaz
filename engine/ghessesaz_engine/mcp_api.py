@@ -12,27 +12,16 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 
+from .incoming import other_origin, read_body, same_origin
 from .mcp_hub import Hub, Refused, State
 from .mcp_protocol import Catalog, Fault, Protocol
 
 LARGEST_MESSAGE = 2_000_000
 
 
-def same_origin(request: Request) -> bool:
-    """Whether the request comes from a page of this very address; another server on this computer is another origin."""
-    origin = request.headers.get("origin")
-    return bool(origin) and urlsplit(origin).netloc == request.headers.get("host")
-
-
 async def body_of(request: Request) -> Any:
-    size, blocks = 0, []
-    async for block in request.stream():
-        size += len(block)
-        if size > LARGEST_MESSAGE:
-            raise HTTPException(413, "the message is too large")
-        blocks.append(block)
     try:
-        return json.loads(b"".join(blocks))
+        return json.loads(await read_body(request, LARGEST_MESSAGE))
     except ValueError as error:
         raise HTTPException(400, "expected JSON") from error
 
@@ -61,8 +50,7 @@ def add_mcp(app: FastAPI, page: Path | None, state: State | None = None) -> Hub:
 
     @app.api_route("/mcp", methods=["GET", "POST", "DELETE"])
     async def mcp(request: Request) -> Response:
-        # Browsers send their origin; no page of another address may talk to agents' tools.
-        if request.headers.get("origin") and not same_origin(request):
+        if other_origin(request):
             return Response(status_code=403)
         given = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
         if not secrets.compare_digest(given.encode(), state.token.encode()):

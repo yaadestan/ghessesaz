@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 
 from .__main__ import page_folder
+from .computer import ask
 from .mcp_hub import State
 from .mcp_protocol import META, NAMED, Catalog, Protocol
 
@@ -55,7 +56,7 @@ class Bridge:
                 headers["mcp-name"] = header(str(params.get(NAMED[method], "")))
         request = urllib.request.Request(self.url, json.dumps(message).encode(), headers)
         try:
-            with urllib.request.urlopen(request, timeout=PATIENCE) as response:
+            with ask(request, timeout=PATIENCE) as response:
                 body = response.read()
         except urllib.error.HTTPError as error:
             body = error.read()

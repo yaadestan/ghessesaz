@@ -229,3 +229,13 @@ def test_only_a_sound_of_a_fair_size_is_taken(monkeypatch, tmp_path):
     serve(monkeypatch, Answer(200, {}, bytes(2000)))
     with pytest.raises(Unfetched, match="larger"):
         fetch("https://outside.test/a", 1000)
+
+
+def test_a_link_with_persian_letters_is_asked_as_servers_expect(monkeypatch):
+    asked = []
+    serve(monkeypatch, Answer(302, {"location": "/صدا.mp3".encode().decode("latin-1")}), Answer(200, {}, b"ID3"))
+    monkeypatch.setattr(mcp_fetch.Pinned, "request", lambda self, method, path, **_: asked.append(path))
+    assert fetch("https://outside.test/قصه/a%20b.mp3?نام=1", 1000)[1] == "صدا.mp3"
+    assert asked == ["/%D9%82%D8%B5%D9%87/a%20b.mp3?%D9%86%D8%A7%D9%85=1", "/%D8%B5%D8%AF%D8%A7.mp3"]
+    with pytest.raises(Unfetched, match="not a link"):
+        fetch("https://outside.test:port/a.mp3", 1000)

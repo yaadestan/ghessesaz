@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from ghessesaz_engine import models
+from ghessesaz_engine import api, models
 from ghessesaz_engine.api import create_app
 from ghessesaz_engine.likeness import features
 from ghessesaz_engine.models import ModelStore, fetch
@@ -56,7 +56,15 @@ def test_nothing_is_spoken_before_the_model_is_here(tmp_path, speaker):
 
 def test_other_sites_cannot_use_the_engine(client):
     assert client.get("/api/status", headers={"origin": "https://example.com"}).status_code == 403
-    assert client.get("/api/status", headers={"origin": "http://localhost:5173"}).status_code == 200
+    # Another program of this computer that shows pages, on a port of its own.
+    assert client.get("/api/status", headers={"origin": "http://localhost:5173"}).status_code == 403
+    assert client.get("/api/status", headers={"origin": "http://testserver"}).status_code == 200
+
+
+def test_a_body_without_end_is_refused(client, monkeypatch):
+    monkeypatch.setattr(api, "MAX_RAW", 1000)
+    for path in ("/api/voice", "/api/likeness", "/api/speech?text=a"):
+        assert client.post(path, content=bytes(1004)).status_code == 413
     assert client.get("/api/status", headers={"host": "example.com"}).status_code == 400
 
 

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .computer import documents
 from .mcp_fetch import Unfetched, fetch
 
 POLL = 20  # seconds a page waits for a call before it asks again
@@ -38,8 +39,8 @@ def home() -> Path:
 
 
 def default_folder() -> Path:
-    documents = Path.home() / "Documents"
-    return (documents if documents.is_dir() else Path.home()) / "Ghessesaz"
+    found = documents()
+    return (found if found.is_dir() else Path.home()) / "Ghessesaz"
 
 
 class State:

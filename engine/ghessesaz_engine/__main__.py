@@ -9,7 +9,6 @@ import argparse
 import json
 import sys
 import threading
-import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -18,10 +17,16 @@ from fastapi import FastAPI
 
 from . import desktop
 from .api import create_app
+from .computer import ask
 from .likeness import WeSpeaker
 from .models import ROOT, SOUND_FILES, ModelStore
 from .sounds import StableAudio
 from .speech import PokkaSpeaker
+
+PORT_TAKEN = (
+    "Another program uses port {port}. Close it and start again.\n"
+    "The port does not change by itself: the browser keeps the stories under this address."
+)
 
 
 def page_folder() -> Path:
@@ -33,7 +38,7 @@ def page_folder() -> Path:
 def is_running(address: str) -> bool:
     """Whether a Ghessesaz engine already answers there, for a second click on the program."""
     try:
-        with urllib.request.urlopen(f"{address}/api/status", timeout=1) as response:
+        with ask(f"{address}/api/status", timeout=1) as response:
             return "state" in json.load(response)
     except (OSError, ValueError):
         return False
@@ -72,11 +77,14 @@ def main() -> None:
         if not chosen.no_browser:
             webbrowser.open(address)
         return
+    bound = desktop.listen(chosen.port)
+    if not bound:
+        raise SystemExit(PORT_TAKEN.format(port=chosen.port))
     app = build_app()
     print(f"Ghessesaz: {address}\nKeep this window open; close it to stop the program.", flush=True)
     if not chosen.no_browser:
         threading.Timer(1.5, webbrowser.open, [address]).start()
-    uvicorn.run(app, host="127.0.0.1", port=chosen.port, log_level="warning")
+    uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[bound])
 
 
 if __name__ == "__main__":

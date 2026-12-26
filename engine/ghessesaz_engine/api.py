@@ -7,10 +7,11 @@ from pathlib import Path
 from typing import Annotated
 
 import numpy as np
-from fastapi import Body, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .incoming import other_origin, read_body
 from .keep import default_folder, keep_router
 from .likeness import VoicePrinter
 from .mcp_api import add_mcp
@@ -24,7 +25,14 @@ RATE = 24_000
 # 4: copies of stories and the library on disk, 5: whose voice a sound is.
 API = 5
 MAX_CLIP = 30 * RATE
-Raw = Annotated[bytes, Body(media_type="application/octet-stream")]
+MAX_RAW = 20_000_000  # bytes; more than three minutes of sound
+
+
+async def _raw_body(request: Request) -> bytes:
+    return await read_body(request, MAX_RAW)
+
+
+Raw = Annotated[bytes, Depends(_raw_body)]
 
 
 def _floats(body: bytes) -> np.ndarray:
@@ -54,9 +62,8 @@ def create_app(
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 
     @app.middleware("http")
-    async def same_origin(request: Request, call_next):
-        origin = request.headers.get("origin")
-        if origin and origin.split("://")[-1].split(":")[0] not in ("127.0.0.1", "localhost"):
+    async def own_page_only(request: Request, call_next):
+        if other_origin(request):
             return Response(status_code=403)
         response = await call_next(request)
         # A new version of the program must not wait for the browser to forget the old page. Built files have new names.

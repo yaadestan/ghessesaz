@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [vue(), agentCatalog()],
   resolve: { alias: { '@': '/src' } },
   worker: { format: 'es' },
-  server: { proxy: { '/api/mcp': { target: ENGINE, changeOrigin: false }, '/api': ENGINE, '/models': ENGINE } },
+  // The host stays as the browser sent it: the engine answers only a page of the very address that was asked.
+  server: { proxy: { '/api': { target: ENGINE, changeOrigin: false }, '/models': { target: ENGINE, changeOrigin: false } } },
   test: { include: ['tests/**/*.test.ts'] },
 })

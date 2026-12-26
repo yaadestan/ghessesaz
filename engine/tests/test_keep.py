@@ -142,3 +142,38 @@ def test_the_folder_can_be_chosen(monkeypatch, tmp_path):
     assert keep.default_folder() == tmp_path
     monkeypatch.delenv("GHESSESAZ_STORIES")
     assert keep.default_folder().name == "قصه‌ساز"
+
+
+def test_a_file_of_someone_else_does_not_stop_saving(client, folder, monkeypatch):
+    base = put(client, "0").json()["revision"]
+    versions = folder / "stories" / STORY / "versions"
+    versions.mkdir()
+    (versions / "notes.json").write_text("{}")
+    monkeypatch.setattr(keep, "VERSION_GAP", 0)
+    assert put(client, "1", base=base).status_code == 200
+
+
+def test_one_locked_document_hides_no_other(client, monkeypatch):
+    put(client, "a")
+    put(client, "b", id="another-story")
+    read_bytes = keep.Path.read_bytes
+
+    def held(path):
+        if path.parent.name == STORY:
+            raise PermissionError
+        return read_bytes(path)
+
+    monkeypatch.setattr(keep.Path, "read_bytes", held)
+    assert [document["id"] for document in client.get("/api/keep").json()["documents"]] == ["another-story"]
+
+
+def test_cleaning_looks_at_documents_only(client, folder):
+    client.put(f"/api/keep/sounds/{HASH}", content=SOUND)
+    put(client, "a")
+    (folder / "صداها" / "زن" / "سارا").mkdir(parents=True)
+    (folder / "صداها" / "زن" / "سارا" / "about.json").write_text("{}")
+    sound = folder / "sounds" / HASH[:2] / f"{HASH}.pcm"
+    os.utime(sound, (0, 0))
+    client.patch("/api/keep/stories/document", params={"id": STORY, "removed": True})
+    client.delete("/api/keep/stories/document", params={"id": STORY})
+    assert not sound.exists()

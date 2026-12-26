@@ -6,23 +6,25 @@ The engine knows no stories: a document is JSON with a title and a time, and sou
 
 from __future__ import annotations
 
-import ctypes
 import errno
 import hashlib
 import json
 import os
 import re
 import shutil
-import sys
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, ValidationError
+
+from .computer import documents
+from .incoming import read_body
 
 MB = 1 << 20
 MAX_DOCUMENT = 50 * MB
@@ -34,6 +36,7 @@ HASH = re.compile(r"[0-9a-f]{64}")
 # Longer than the reserved device names of Windows, and nothing that could leave the folder.
 PLAIN = re.compile(r"[A-Za-z0-9_-]{8,80}")
 Kind = Literal["stories", "assets"]
+KINDS: tuple[Kind, ...] = get_args(Kind)
 Id = Annotated[str, Query(min_length=1, max_length=200)]
 README = """قصه‌ساز نسخه‌ای از قصه‌ها و کتابخانه‌ات را این‌جا نگه می‌دارد.
 برای آوردنشان برنامه را باز کن: در صفحهٔ خانه، «روی این کامپیوتر».
@@ -41,18 +44,9 @@ README = """قصه‌ساز نسخه‌ای از قصه‌ها و کتابخان
 """
 
 
-def _documents() -> Path:
-    """The user's Documents folder, also where Windows moved it (another drive, OneDrive)."""
-    if sys.platform == "win32":
-        found = ctypes.create_unicode_buffer(260)
-        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, found) == 0:  # 5: CSIDL_PERSONAL
-            return Path(found.value)
-    return Path.home() / "Documents"
-
-
 def default_folder() -> Path:
     chosen = os.environ.get("GHESSESAZ_STORIES")
-    return Path(chosen) if chosen else _documents() / "قصه‌ساز"
+    return Path(chosen) if chosen else documents() / "قصه‌ساز"
 
 
 def _write(target: Path, data: bytes) -> None:
@@ -113,8 +107,21 @@ class Keep:
         }
 
     def documents(self) -> list[dict]:
-        found = (self._read(path) for path in self.root.glob("*/*/current.json"))
-        return [self.summary(document) for document in found if document]
+        found = []
+        for path in self._files("*/current.json"):
+            try:
+                document = self._read(path)
+            except OSError as error:  # held by another program for now; the others are still there
+                print(f"{path}: {error}")
+                continue
+            if document:
+                found.append(self.summary(document))
+        return found
+
+    def _files(self, pattern: str) -> Iterator[Path]:
+        """Of the documents alone; the user's own voices are in this folder too."""
+        for kind in KINDS:
+            yield from (self.root / kind).glob(pattern)
 
     def get(self, kind: Kind, id: str) -> dict:
         document = self._read(self._folder(kind, id) / "current.json")
@@ -176,7 +183,8 @@ class Keep:
         _write(folder / "current.json", json.dumps(document, ensure_ascii=False).encode())
 
     def _set_aside(self, folder: Path, current: dict) -> None:
-        versions = sorted((folder / "versions").glob("*.json"), key=lambda path: int(path.stem))
+        found = (path for path in (folder / "versions").glob("*.json") if path.stem.isdecimal())
+        versions = sorted(found, key=lambda path: int(path.stem))
         now = time.time_ns() // 1_000_000
         if versions and now - int(versions[-1].stem) < VERSION_GAP * 1000:
             return
@@ -207,23 +215,14 @@ class Keep:
     def _clean(self) -> None:
         """Deletes the sounds that no document and no version names."""
         used: set[str] = set()
-        for path in self.root.glob("*/*/**/*.json"):
+        for path in self._files("*/**/*.json"):
             try:
                 used.update(json.loads(path.read_bytes())["sounds"])
-            except (ValueError, KeyError, TypeError):
+            except (OSError, ValueError, KeyError, TypeError):
                 return  # a document that cannot be read may name anything
         for path in self.root.glob("sounds/*/*.pcm"):
             if path.stem not in used and time.time() - path.stat().st_mtime > FRESH:
                 path.unlink(missing_ok=True)
-
-
-async def _body(request: Request, limit: int) -> bytes:
-    data = bytearray()
-    async for block in request.stream():
-        data += block
-        if len(data) > limit:
-            raise HTTPException(413, "too large")
-    return bytes(data)
 
 
 def keep_router(folder: Path) -> APIRouter:
@@ -247,7 +246,7 @@ def keep_router(folder: Path) -> APIRouter:
 
     @router.put("/sounds/{hash}", status_code=204)
     async def put_sound(hash: str, request: Request) -> None:
-        data = await _body(request, MAX_SOUND)
+        data = await read_body(request, MAX_SOUND)
         await run_in_threadpool(disk, lambda: keep.put_sound(hash, data))
 
     @router.get("/sounds/{hash}")
@@ -264,7 +263,7 @@ def keep_router(folder: Path) -> APIRouter:
     @router.put("/{kind}/document")
     async def put(kind: Kind, id: Id, request: Request) -> Response:
         try:
-            new = Document.model_validate_json(await _body(request, MAX_DOCUMENT))
+            new = Document.model_validate_json(await read_body(request, MAX_DOCUMENT))
             done, summary = await run_in_threadpool(disk, lambda: keep.put(kind, id, new))
         except (ValidationError, ValueError) as error:
             raise HTTPException(422, "not a document") from error

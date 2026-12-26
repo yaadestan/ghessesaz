@@ -14,7 +14,6 @@ from typing import Literal, Protocol
 import numpy as np
 
 Kind = Literal["effect", "music"]
-KINDS: tuple[Kind, ...] = ("effect", "music")
 RATE = 24_000  # of what is returned
 LONGEST = 120  # seconds
 

@@ -8,7 +8,7 @@ import socket
 import ssl
 import time
 from pathlib import PurePosixPath
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 HOPS = 5
 PATIENCE = 30  # seconds for the whole download; the call that needs it has to be answered as well
@@ -43,20 +43,31 @@ class Pinned(http.client.HTTPSConnection):
         self.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=self.host)
 
 
+def ascii_only(part: str) -> str:
+    """Letters of other alphabets as a server expects them; what is encoded already stays as it is."""
+    return quote(part, safe="%/:?@!$&'()*+,;=~[]|")
+
+
 def fetch(url: str, largest: int) -> tuple[bytes, str]:
     """The file behind a link and a name for it."""
     deadline = time.monotonic() + PATIENCE
     for _ in range(HOPS):
-        parts = urlsplit(url)
+        try:
+            parts = urlsplit(url)
+            port = parts.port or 443
+        except ValueError as error:
+            raise Unfetched("This is not a link that can be read.") from error
         if parts.scheme != "https" or not parts.hostname or parts.username:
             raise Unfetched("Only https links are read.")
-        connection = Pinned(parts.hostname, parts.port or 443, timeout=15)
+        connection = Pinned(parts.hostname, port, timeout=15)
         try:
-            path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+            path = ascii_only((parts.path or "/") + (f"?{parts.query}" if parts.query else ""))
             connection.request("GET", path, headers={"User-Agent": "ghessesaz", "Accept": "audio/*, */*"})
             response = connection.getresponse()
             if response.status in (301, 302, 303, 307, 308):
-                url = urljoin(url, response.headers.get("location", ""))
+                # Header bytes are read as Latin-1; a server that does not encode its links writes UTF-8.
+                to = response.headers.get("location", "").encode("latin-1", "replace").decode("utf-8", "replace")
+                url = urljoin(url, to)
                 continue
             if response.status != 200:
                 raise Unfetched(f"The link answered {response.status}; it may have expired. Ask for a new one.")
@@ -71,7 +82,7 @@ def fetch(url: str, largest: int) -> tuple[bytes, str]:
                     raise Unfetched("The download took too long. Download the file and give its path instead.")
                 blocks.append(block)
             return b"".join(blocks), PurePosixPath(unquote(parts.path)).name[:80] or "sound"
-        except (OSError, http.client.HTTPException) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             raise Unfetched(f"The link could not be read ({type(error).__name__}).") from error
         finally:
             connection.close()

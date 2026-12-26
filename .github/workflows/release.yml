@@ -3,6 +3,8 @@ on:
   push: { tags: ["v*"] }
   workflow_dispatch:
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
   build:
     strategy:
       fail-fast: false
@@ -57,8 +59,8 @@ jobs:
         with: { name: "ghessesaz-${{ matrix.name }}", path: "engine/dist/ghessesaz-*", if-no-files-found: error }
   publish:
     # Also when GitHub had no free machine for another system, which cancels that build.
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
-    needs: build
+    if: ${{ !cancelled() && needs.tests.result == 'success' && startsWith(github.ref, 'refs/tags/') }}
+    needs: [tests, build]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
