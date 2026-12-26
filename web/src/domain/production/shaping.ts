@@ -1,6 +1,7 @@
 import { concat, quietest, RATE, seconds, silence, type Samples } from '../audio/signal'
 import { stretch, type Pace } from '../audio/tempo'
 import { plainText } from '../story/delivery'
+import { naturalSeconds } from './take'
 
 /** A part of a sound that is taken out, with a silence in its place; an empty part only lets the silence in. In seconds of the sound as it was made. */
 export interface Splice {
@@ -18,16 +19,16 @@ export interface Shaping {
 export const SPEEDS = { least: 0.7, most: 1.5 }
 /** How fast somebody reads, in words. */
 export const READING_SPEEDS = [[0.75, 'خیلی شمرده'], [0.83, 'شمرده'], [0.92, 'کمی آرام‌تر'], [1, 'همان‌طور که ساخته شد'], [1.1, 'کمی تندتر'], [1.2, 'تند']] as const
-/** Words a minute that are easy to follow; whoever tells the story leaves more time than the characters take. */
-const EASY = { teller: 115, others: 135 }
-const SLOWEST = 0.7 // slower than this a voice sounds drawn out
+/** The pace of a line that is easy to follow, where 1 is natural; whoever tells the story leaves more time than the characters take. */
+const EASY = { teller: 1.12, others: 1 }
+const SLOWEST = 0.88 // slower than this a voice sounds drawn out and artificial
 const FEWEST = 3 // words; a call may be fast
 /** How much a line has to be slowed down so that it can be followed; 1 when it is calm enough. The speech model reads some lines half as fast again as others. `rests` are the seconds of silence that it will have more. */
 export function easySpeed(text: string, sound: Samples, teller: boolean, rests = 0): number {
-  const words = plainText(text).split(/\s+/u).filter(Boolean).length
-  if (words < FEWEST) return 1
-  const pace = (words * 60) / (seconds(sound) + rests)
-  return Math.max(SLOWEST, Math.min(1, (teller ? EASY.teller : EASY.others) / pace))
+  const words = plainText(text)
+  if (words.split(/\s+/u).filter(Boolean).length < FEWEST) return 1
+  const pace = (seconds(sound) + rests) / naturalSeconds(words)
+  return Math.max(SLOWEST, Math.min(1, pace / (teller ? EASY.teller : EASY.others)))
 }
 const JOINT = { least: 0.109, most: 0.112 } // seconds of perfect silence; the speech model is told to put 0.11 between the sentences of a text
 const REST = { teller: 0.45, others: 0.35 } // seconds between two sentences of one line

@@ -1,6 +1,7 @@
 import { hertz } from '../audio/acoustics'
 import type { Samples } from '../audio/signal'
 import { NARRATOR } from '../story/story'
+import { MORE_MEN, MORE_WOMEN } from './firstNames'
 import { pitchOf } from './voiceSample'
 
 /** Whether a man or a woman plays a character. Small children and animals may have either: grown actors play them. */
@@ -23,6 +24,7 @@ const WOMEN = new Set(
 const MEN = new Set(
   `قنبر علی حسن حسنی حسین محمد احمد محمود رضا مهدی هادی مجتبی مصطفی مرتضی ابراهیم اسماعیل اسحاق یعقوب یوسف یونس موسی عیسی داوود داود سلیمان ایوب نوح اکبر اصغر جعفر صادق باقر کاظم جواد تقی نقی عباس قاسم حمزه حیدر صفدر غضنفر رمضان شعبان رجب مراد غلام غلامرضا غلامحسین عبدالله عبداله عبدل کریم رحیم رحمان رحمت نعمت قدرت حشمت عزت‌الله حجت فتح‌الله اسدالله اسد یدالله نصرالله نصرت حبیب حمید مجید سعید وحید فرید رشید رسول نبی نادر ناصر منصور مسعود محسن میثم مالک ماشالله امیر امین امید ایرج ایمان احسان ارسلان اردشیر اردلان اشکان افشین آرش آرمان آرمین آریا آرین آرشام بابک باربد بردیا برزو بهرام بهروز بهزاد بهمن بهنام بیژن بنیامین پارسا پرویز پیمان پویا پوریا پدرام پژمان پیروز تیمور تورج جمشید جلال جمال جهانگیر جهانشاه حامد حافظ خسرو خلیل خداداد داریوش دانیال رستم رامین روزبه روح‌الله رهام زال ذبیح سام سامان سینا سیاوش سیامک سهراب سهیل سروش سپهر سیروس سعدی ستار سالار شاهین شاهرخ شاپور شهرام شهریار شهاب شایان شروین صابر صالح صمد طاهر طاها عادل عارف عرفان علیرضا عماد غفور فرامرز فرهاد فرزاد فرشاد فرشید فریدون فربد فردین فواد کاوه کامران کامبیز کامیار کیان کیوان کوروش کورش کیومرث کیارش گودرز گیو لقمان لطیف مازیار ماهان مانی منوچهر مهران مهرداد مهیار میلاد نیما نوید نریمان هومن هوشنگ هاشم هرمز همایون یاشار یحیی یاسر پینوکیو`.split(/\s+/u),
 )
+const FIRST_NAMES = new Map<string, Gender>([...MORE_WOMEN.split(' ').map((name) => [name, 'woman'] as const), ...MORE_MEN.split(' ').map((name) => [name, 'man'] as const)])
 /** «حسنک» and «علیکو»: a small ending changes nothing. A ه does: «سعیده» is not «سعید». */
 const plainName = (word: string) => [word, word.replace(/ک?و?$/u, '')]
 
@@ -35,6 +37,8 @@ function byName(name: string): Gender | undefined {
       if (WOMEN.has(form)) return 'woman'
       if (MEN.has(form)) return 'man'
     }
+  // The long list has rare names that are also common words, so only the first word is looked up: «زیور همسایه».
+  return FIRST_NAMES.get(name.split(/[\s\u200c]+/u)[0]!)
 }
 
 /** What an English or Persian description of a voice says first: «Female, plays a boy» is a woman. */

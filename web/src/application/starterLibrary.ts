@@ -4,7 +4,7 @@ import { FOLEY, type Foley } from '@/domain/synthesis/foley'
 import { addressOf } from '@/domain/synthesis/recipe'
 import { STOCK_VOICE_IDS, STOCK_VOICES, type StockVoice } from '@/domain/casting/stockVoices'
 
-const VOICE_TAGS: Record<StockVoice, string[]> = { narrator: ['زن', 'خوش‌رو', 'قصه‌گو'], grandmother: ['زن', 'پیر', 'مهربان'], worried: ['زن', 'نگران'], woman: ['زن', 'گرم'], girl: ['زن', 'شاداب', 'جوان'], man: ['مرد', 'معمولی'], elder: ['مرد', 'بم', 'آرام'], wolf: ['مرد', 'بم', 'خشن'] }
+const VOICE_TAGS: Record<StockVoice, string[]> = { narrator: ['زن', 'خوش‌رو', 'قصه‌گو'], grandmother: ['زن', 'پیر', 'مهربان'], woman: ['زن', 'گرم'], girl: ['زن', 'شاداب', 'جوان'], man: ['مرد', 'معمولی'], elder: ['مرد', 'بم', 'آرام'], wolf: ['مرد', 'بم', 'خشن'] }
 
 const builtIn = (by: Pick<Asset, 'id' | 'name' | 'kind' | 'file'> & Partial<Asset>): Asset => ({ tags: [], seconds: 0, favourite: false, addedAt: 0, ...by })
 

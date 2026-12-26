@@ -46,7 +46,7 @@ Measured with speaker prints (WeSpeaker ResNet34; 1 is the same sound, two chara
 ## Pace
 
 - There is no setting for the speed (its manual says so too). The manual says that it copies the pace of the clip, but a clip slowed down to 0.85 or 0.7 gave lines of the same length.
-- What helps: finished lines are slowed down to 115 words a minute for the narrator and 135 for the others (`easySpeed`), takes of earlier versions, whose words have no times, rest at least where Pokka said sentences one by one (`breaths`), and among the takes the calmer one is preferred.
+- What helps: finished lines are slowed down a little, never below 0.88 of their speed, when they are faster than natural by their letters (`easySpeed`). Counting words a minute was wrong: lines of short words, which were calm already, were drawn out to 0.7 and sounded slow and artificial, takes of earlier versions, whose words have no times, rest at least where Pokka said sentences one by one (`breaths`), and among the takes the calmer one is preferred.
 - The temperature (0.05 to 0.4) changed neither the pace nor how far the pitch wanders from seed to seed (about 1.8 semitones).
 - It often starts in the middle of the first letter, without any silence before it: 38 of 135 lines. A silence after the clip or more steps at the end changed nothing. Takes that begin cleanly are preferred (`abruptness`).
 

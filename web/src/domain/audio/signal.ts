@@ -110,3 +110,6 @@ export function concat(parts: readonly Samples[]): Samples {
   }
   return whole
 }
+
+/** The same recording, also when it was written down with less precision in between. */
+export const sameSound = (one: Samples, other: Samples) => one.length === other.length && one.every((x, i) => Math.abs(x - other[i]!) < 1e-3)

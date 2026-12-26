@@ -40,6 +40,8 @@ export interface Project extends ProjectSummary {
   notes: Notes
   /** Whether a man or a woman plays a character, where the user said so. */
   genders?: Record<string, Gender>
+  /** Which of the ready voices it was cast with; not known of stories of earlier versions. See READY_VOICES. */
+  readyVoices?: number
   samples: VoiceSample[]
   /** What the speech model speaks from in place of a clip, by the clip: see settleVoices.ts. */
   settled?: Record<string, Samples>
@@ -78,6 +80,9 @@ export const LOUDNESS = { podcast: -16, night: -23, mixed: undefined } as const
 export type Loudness = keyof typeof LOUDNESS
 
 export const summaryOf = ({ id, title, changedAt }: ProjectSummary): ProjectSummary => ({ id, title, changedAt })
+
+/** Raised when stories of earlier versions should get other ready voices. */
+export const READY_VOICES = 3
 
 export const newProject = (id: string): Project => ({
   id,

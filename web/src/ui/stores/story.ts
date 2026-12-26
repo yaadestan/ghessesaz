@@ -1,13 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, isReactive, markRaw, ref, shallowRef, toRaw } from 'vue'
 import { newSample } from '@/application/castVoices'
-import { chosenTakes, newProject, soundOfTake, summaryOf, type Project, type ProjectSummary, type StudioVoice } from '@/application/project'
-import type { Samples } from '@/domain/audio/signal'
+import { chosenTakes, newProject, READY_VOICES, soundOfTake, summaryOf, type Project, type ProjectSummary, type StudioVoice } from '@/application/project'
+import { sameSound, type Samples } from '@/domain/audio/signal'
 import { uncast } from '@/domain/casting/casting'
 import { genderHeard, guessGender, type Gender } from '@/domain/casting/gender'
-import { stockCast, type StockVoice } from '@/domain/casting/stockVoices'
+import { isNoisyReadyVoice, stockCast, type StockVoice } from '@/domain/casting/stockVoices'
 import { briefFor } from '@/domain/casting/voiceBrief'
-import type { VoiceSample } from '@/domain/casting/voiceSample'
+import { cutReference, type VoiceSample } from '@/domain/casting/voiceSample'
 import type { Credit } from '@/domain/library/asset'
 import { segmentsOf, type Segment } from '@/domain/production/segment'
 import type { Music, Score } from '@/domain/production/timeline'
@@ -17,7 +17,7 @@ import type { Mood } from '@/domain/story/mood'
 import { parseNotes } from '@/domain/story/notes'
 import { parseScript } from '@/domain/story/scriptParser'
 import * as script from '@/domain/story/script'
-import { charactersOf, isSpeech, moodsOf, renameCharacter, type Entry, type Speech } from '@/domain/story/story'
+import { charactersOf, isSpeech, moodsOf, NARRATOR, renameCharacter, type Entry, type Speech } from '@/domain/story/story'
 import { misreadWords, respell, timesIn } from '@/domain/text/lexicon'
 import { measured, repository, stockClip } from '../services'
 
@@ -124,7 +124,9 @@ export const useStory = defineStore('story', () => {
 
   async function open(id: string) {
     const found = await repository.load(id)
-    if (found) await show(found)
+    if (!found) return
+    await show(found)
+    await renewReadyVoices().catch(() => undefined) // without them the story opens as it was
   }
 
   /** A story from a backup file, beside those that are here. */
@@ -141,7 +143,7 @@ export const useStory = defineStore('story', () => {
     if (shelf.value[0]) await open(shelf.value[0].id)
   }
 
-  const start = () => show(newProject(newId()))
+  const start = () => show({ ...newProject(newId()), readyVoices: READY_VOICES })
 
   async function remove(id: string) {
     await repository.remove(id)
@@ -285,6 +287,22 @@ export const useStory = defineStore('story', () => {
     const cast = stockCast(characters.value, genderOf)
     const made = await Promise.all(silentCharacters.value.map((character) => stockSample(character, cast.get(character)!)))
     await change({ samples: made.reduce(withSample, project.value.samples) })
+  }
+
+  /**
+   * The first ready voices had a noise that the speech model copies into every line. Stories that still have them get the clean ones, once.
+   * Somebody may already have the voice that the narrator got since then: they get another one.
+   */
+  async function renewReadyVoices() {
+    const { id, samples, readyVoices } = project.value
+    if (readyVoices === READY_VOICES) return
+    const ready = samples.filter(({ source, mood }) => source === 'bundled' && mood === 'neutral')
+    const narrated = ready.some(({ character }) => character === NARRATOR) ? cutReference(await stockClip('narrator')) : undefined
+    const old = ready.filter(({ character, audio }) => isNoisyReadyVoice(audio) || (character !== NARRATOR && narrated && sameSound(audio, narrated)))
+    const fresh = await Promise.all(old.map(({ character }) => stockSample(character, readyVoiceFor(character))))
+    if (project.value.id !== id) return
+    project.value.readyVoices = READY_VOICES
+    if (fresh.length) await change({ samples: fresh.reduce(withSample, project.value.samples) })
   }
 
   /** Another voice for a character, in all its moods at once. */

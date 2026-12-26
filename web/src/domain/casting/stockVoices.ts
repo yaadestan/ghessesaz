@@ -1,3 +1,5 @@
+import { noiseFloor } from '../audio/acoustics'
+import type { Samples } from '../audio/signal'
 import { NARRATOR } from '../story/story'
 import { guessGender, named, type Gender } from './gender'
 
@@ -5,7 +7,6 @@ import { guessGender, named, type Gender } from './gender'
 export const STOCK_VOICES = {
   narrator: 'راوی',
   grandmother: 'مادربزرگ',
-  worried: 'زن نگران',
   woman: 'زن گرم',
   girl: 'زن شاداب',
   man: 'مرد',
@@ -16,9 +17,13 @@ export const STOCK_VOICES = {
 export type StockVoice = keyof typeof STOCK_VOICES
 export const STOCK_VOICE_IDS = Object.keys(STOCK_VOICES) as StockVoice[]
 
-/** Voices for a kind of character, the best first. What is said with `worried` has some noise and wanders, so it comes last. */
-const BY_GENDER: Record<Gender, readonly StockVoice[]> = { man: ['man', 'elder', 'wolf'], woman: ['woman', 'girl', 'grandmother', 'worried'] }
-const ANY: readonly StockVoice[] = ['girl', 'woman', 'man', 'elder', 'grandmother', 'wolf', 'worried']
+const CLEAN = -44 // dB
+/** Whether a clip is one of the first ready voices; those of today are cleaner than this. */
+export const isNoisyReadyVoice = (clip: Samples) => noiseFloor(clip) > CLEAN
+
+/** Voices for a kind of character, the best first. */
+const BY_GENDER: Record<Gender, readonly StockVoice[]> = { man: ['man', 'elder', 'wolf'], woman: ['woman', 'girl', 'grandmother'] }
+const ANY: readonly StockVoice[] = ['girl', 'woman', 'man', 'elder', 'grandmother', 'wolf']
 const TYPES: { names: RegExp; gender?: Gender; voices: readonly StockVoice[] }[] = [
   { names: named('پیرزن|مادر\\s?بزرگ|مامان\\s?بزرگ|ننه|بی‌?بی'), gender: 'woman', voices: ['grandmother', ...BY_GENDER.woman] },
   { names: named('پیرمرد|پدر\\s?بزرگ|بابا\\s?بزرگ|پادشاه|شاه|سلطان'), gender: 'man', voices: ['elder', ...BY_GENDER.man] },

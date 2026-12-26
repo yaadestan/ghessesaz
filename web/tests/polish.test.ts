@@ -5,6 +5,7 @@ import { isStranger } from '@/domain/casting/voiceSample'
 import { evened, matching, polished } from '@/domain/production/polish'
 import { toneColour } from '@/domain/audio/acoustics'
 import { breaths, easySpeed } from '@/domain/production/shaping'
+import { naturalSeconds } from '@/domain/production/take'
 import { concat, silence } from '@/domain/audio/signal'
 import { voice } from './sounds'
 
@@ -65,10 +66,14 @@ it('a clip far from the calm one is probably somebody else', () => {
 describe('the pace of a line', () => {
   const text = 'یکی بود یکی نبود توی یه ده کوچیک یه پیرزن بود' // 11 words
   it('is brought down to what can be followed, more for whoever tells the story', () => {
-    expect(easySpeed(text, silence(4), true)).toBeCloseTo(115 / 165, 2)
-    expect(easySpeed(text, silence(4), false)).toBeCloseTo(135 / 165, 2)
-    expect(easySpeed(text, silence(5), false)).toBe(1)
-    expect(easySpeed(text, silence(2), true)).toBe(0.7)
+    const natural = naturalSeconds(text)
+    expect(easySpeed(text, silence(natural), true)).toBeCloseTo(1 / 1.12, 2)
+    expect(easySpeed(text, silence(natural * 0.93), false)).toBeCloseTo(0.93, 2)
+    expect(easySpeed(text, silence(natural), false)).toBe(1)
+  })
+  it('is never drawn out so far that it sounds artificial', () => expect(easySpeed(text, silence(1.5), true)).toBe(0.88))
+  it('is told by the letters: short words are not said fast because there are many', () => {
+    expect(easySpeed('یکی بود یکی نبود.', silence(1.6), true)).toBe(1) // 150 words a minute
   })
   it('is left alone when it is calm, or only a call', () => {
     expect(easySpeed(text, silence(8), true)).toBe(1)
